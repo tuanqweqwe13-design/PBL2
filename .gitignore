@@ -1,0 +1,19 @@
+# Build outputs & binaries
+ui/qt/build/
+build/
+*.exe
+*.obj
+*.o
+*.dll
+*.a
+*.pdb
+*.ilk
+.qmake.stash
+*.pro.user*
+
+# OS junk
+desktop.ini
+Thumbs.db
+
+# Duplicate backup folder
+PBL2_NEW (1) (2)/
