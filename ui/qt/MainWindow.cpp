@@ -5743,37 +5743,37 @@ void MainWindow::onBatchRemoveSelected() {
 
     int deleted = 0;
     int skippedInUse = 0;
+    auto routeInUse = [&](const std::string& rId) -> bool {
+        const LinkedList<Trip>& trips = tripMgr.getTripList();
+        for (int i = 0; i < trips.size(); i++) if (trips[i].getRouteId() == rId) return true;
+        const LinkedList<Ticket*>& tickets = ticketMgr.getTicketList();
+        for (int i = 0; i < tickets.size(); i++) {
+            if (tickets[i]->getStatus() == TicketStatus::PAID) {
+                if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(tickets[i])) {
+                    if (ct->getRouteId() == rId) return true;
+                }
+            }
+        }
+        const LinkedList<Bus*>& buses = busMgr.getBusList();
+        for (int i = 0; i < buses.size(); i++) {
+            if (CityBus* cb = dynamic_cast<CityBus*>(buses[i])) {
+                if (cb->getRouteId() == rId) return true;
+            }
+        }
+        return false;
+    };
+    auto busInUse = [&](const std::string& plate) -> bool {
+        const LinkedList<Trip>& trips = tripMgr.getTripList();
+        for (int i = 0; i < trips.size(); i++) if (trips[i].getBusPlate() == plate) return true;
+        return false;
+    };
     for (const QString& id : ids) {
         std::string s = id.toStdString();
         if (currentAdminTab == 0) {
-            bool inUse = false;
-            const LinkedList<Trip>& trips = tripMgr.getTripList();
-            for (int i = 0; i < trips.size(); i++) if (trips[i].getRouteId() == s) { inUse = true; break; }
-            if (!inUse) {
-                const LinkedList<Ticket*>& tickets = ticketMgr.getTicketList();
-                for (int i = 0; i < tickets.size(); i++) {
-                    if (tickets[i]->getStatus() == TicketStatus::PAID) {
-                        if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(tickets[i])) {
-                            if (ct->getRouteId() == s) { inUse = true; break; }
-                        }
-                    }
-                }
-            }
-            if (!inUse) {
-                const LinkedList<Bus*>& buses = busMgr.getBusList();
-                for (int i = 0; i < buses.size(); i++) {
-                    if (CityBus* cb = dynamic_cast<CityBus*>(buses[i])) {
-                        if (cb->getRouteId() == s) { inUse = true; break; }
-                    }
-                }
-            }
-            if (inUse) { skippedInUse++; continue; }
+            if (routeInUse(s)) { skippedInUse++; continue; }
             if (routeMgr.removeRoute(s)) deleted++;
         } else if (currentAdminTab == 1) {
-            bool inUse = false;
-            const LinkedList<Trip>& trips = tripMgr.getTripList();
-            for (int i = 0; i < trips.size(); i++) if (trips[i].getBusPlate() == s) { inUse = true; break; }
-            if (inUse) { skippedInUse++; continue; }
+            if (busInUse(s)) { skippedInUse++; continue; }
             if (busMgr.removeBus(s)) deleted++;
         } else if (currentAdminTab == 3) {
             if (currentAccount && currentAccount->getUsername() == s) continue;
@@ -7894,6 +7894,22 @@ void MainWindow::handleLoginAction() {
     }
 }
 
+static std::string savePriorityCardImage(const std::string& accountFile, const std::string& username,
+                                         const QString& srcPath, const QString& side) {
+    QFileInfo accInfo(QString::fromStdString(accountFile));
+    QString docsDirPath = accInfo.absoluteDir().filePath("priority_docs");
+    QDir().mkpath(docsDirPath);
+    QString ext = QFileInfo(srcPath).suffix();
+    if (ext.isEmpty()) ext = "png";
+    QString fileName = QString("%1_%2.%3").arg(QString::fromStdString(username), side, ext);
+    QString destAbs = QDir(docsDirPath).filePath(fileName);
+    if (QFileInfo(srcPath).absoluteFilePath() != QFileInfo(destAbs).absoluteFilePath()) {
+        QFile::remove(destAbs);
+        QFile::copy(srcPath, destAbs);
+    }
+    return QString("data/priority_docs/%1").arg(fileName).toStdString();
+}
+
 void MainWindow::showRegisterDialog() {
     bool isAdmin = (currentAccount && currentAccount->getRole() == UserRole::ADMIN);
     bool isStaff = (currentAccount && currentAccount->getRole() == UserRole::STAFF);
@@ -8212,23 +8228,9 @@ void MainWindow::showRegisterDialog() {
         if (ok) {
             if (wantPriority) {
                 if (Account* newAcc = accMgr.findAccount(u)) {
-                    QFileInfo accInfo(QString::fromStdString(accountFile));
-                    QString docsDirPath = accInfo.absoluteDir().filePath("priority_docs");
-                    QDir().mkpath(docsDirPath);
-                    auto copyToDocs = [&](const QString& srcPath, const QString& side) -> std::string {
-                        QString ext = QFileInfo(srcPath).suffix();
-                        if (ext.isEmpty()) ext = "png";
-                        QString fileName = QString("%1_%2.%3").arg(QString::fromStdString(u), side, ext);
-                        QString destAbs = QDir(docsDirPath).filePath(fileName);
-                        if (QFileInfo(srcPath).absoluteFilePath() != QFileInfo(destAbs).absoluteFilePath()) {
-                            QFile::remove(destAbs);
-                            QFile::copy(srcPath, destAbs);
-                        }
-                        return QString("data/priority_docs/%1").arg(fileName).toStdString();
-                    };
                     newAcc->setPriorityCategory(static_cast<PassengerCategory>(cbPriorityCat->currentData().toInt()));
-                    newAcc->setFrontImagePath(copyToDocs(regFrontPath, "front"));
-                    newAcc->setBackImagePath(copyToDocs(regBackPath, "back"));
+                    newAcc->setFrontImagePath(savePriorityCardImage(accountFile, u, regFrontPath, "front"));
+                    newAcc->setBackImagePath(savePriorityCardImage(accountFile, u, regBackPath, "back"));
                     newAcc->setPriorityStatus(PriorityStatus::PENDING);
                     newAcc->setPriorityExpiryDate("");
                 }
@@ -8624,25 +8626,8 @@ void MainWindow::onOpenPriorityDialog() {
             return;
         }
 
-        QFileInfo accInfo(QString::fromStdString(accountFile));
-        QDir dataDir = accInfo.absoluteDir();
-        QString docsDirPath = dataDir.filePath("priority_docs");
-        QDir().mkpath(docsDirPath);
-
-        auto copyToDocs = [&](const QString& srcPath, const QString& side) -> std::string {
-            QString ext = QFileInfo(srcPath).suffix();
-            if (ext.isEmpty()) ext = "png";
-            QString fileName = QString("%1_%2.%3").arg(QString::fromStdString(currentAccount->getUsername()), side, ext);
-            QString destAbs = QDir(docsDirPath).filePath(fileName);
-            if (QFileInfo(srcPath).absoluteFilePath() != QFileInfo(destAbs).absoluteFilePath()) {
-                QFile::remove(destAbs);
-                QFile::copy(srcPath, destAbs);
-            }
-            return QString("data/priority_docs/%1").arg(fileName).toStdString();
-        };
-
-        std::string savedFront = copyToDocs(selectedFront, "front");
-        std::string savedBack = copyToDocs(selectedBack, "back");
+        std::string savedFront = savePriorityCardImage(accountFile, currentAccount->getUsername(), selectedFront, "front");
+        std::string savedBack = savePriorityCardImage(accountFile, currentAccount->getUsername(), selectedBack, "back");
 
         PassengerCategory chosenCat = static_cast<PassengerCategory>(cbCat->currentData().toInt());
         currentAccount->setPriorityCategory(chosenCat);
