@@ -109,8 +109,6 @@ private:
     QTableWidget *tblCityRoutes;
     QLabel *lblCityEmpty;
     QLineEdit *txtSearchCityRoute;
-    int cityFilterMode;
-    QVector<QPushButton*> cityFilterButtons;
     QLabel *lblCityPriceBanner;
     QLabel *lblCityStubCode;
     QLabel *lblCityStubPath;

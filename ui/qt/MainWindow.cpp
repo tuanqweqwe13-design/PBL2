@@ -2300,7 +2300,7 @@ QWidget* MainWindow::createAccountActionWidget(const QString& username) {
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), currentAccount(nullptr), btnPriority(nullptr), skyHeroStack(nullptr),
       lblCityEmpty(nullptr), txtSearchCityRoute(nullptr),
-      cityFilterMode(0), lblCityPriceBanner(nullptr), lblCityStubCode(nullptr), lblCityStubPath(nullptr),
+      lblCityPriceBanner(nullptr), lblCityStubCode(nullptr), lblCityStubPath(nullptr),
       lblCityTicketRule(nullptr), lblCityRouteHoursNote(nullptr), lblCityOrderLeft(nullptr), lblCityOrderSummary(nullptr),
       lblCityNeedHint(nullptr),
       cityStopsCard(nullptr), lblCityStopsTitle(nullptr), lblCityStopsCount(nullptr),
@@ -2861,34 +2861,6 @@ QWidget* MainWindow::createCityHeroWidget() {
         "QLineEdit:focus { border: 1.5px solid #3b8bf0; background-color: #ffffff; }"
     );
     lay->addWidget(txtSearchCityRoute);
-
-    QHBoxLayout *filterRow = new QHBoxLayout();
-    filterRow->setSpacing(8);
-    cityFilterButtons.clear();
-    const QStringList filterLabels = {"Tất cả", "Từ BX Trung Tâm", "Dưới 20 km", "Chạy đến 21:00"};
-    const QString filterActiveCss =
-        "QPushButton { background-color: #1d6fe0; color: #ffffff; border: 1px solid #1d6fe0; border-radius: 16px; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 15px; }";
-    const QString filterIdleCss =
-        "QPushButton { background-color: #ffffff; color: #0c2340; border: 1px solid #bcd3e8; border-radius: 16px; font-size: 13px; font-weight: 500; min-height: 32px; padding: 0 15px; }"
-        "QPushButton:hover { background-color: #e6f1fd; border-color: #bcd3e8; color: #0c2340; }";
-
-    for (int i = 0; i < filterLabels.size(); i++) {
-        QPushButton *pillBtn = new QPushButton(filterLabels[i], w);
-        pillBtn->setFixedHeight(32);
-        pillBtn->setCursor(Qt::PointingHandCursor);
-        pillBtn->setStyleSheet(i == 0 ? filterActiveCss : filterIdleCss);
-        connect(pillBtn, &QPushButton::clicked, [this, i, filterActiveCss, filterIdleCss]() {
-            cityFilterMode = i;
-            for (int j = 0; j < cityFilterButtons.size(); j++) {
-                cityFilterButtons[j]->setStyleSheet(j == i ? filterActiveCss : filterIdleCss);
-            }
-            applyCityRouteFilters();
-        });
-        cityFilterButtons.append(pillBtn);
-        filterRow->addWidget(pillBtn);
-    }
-    filterRow->addStretch(1);
-    lay->addLayout(filterRow);
 
     QShortcut *searchShortcut = new QShortcut(QKeySequence("Ctrl+K"), w);
     connect(searchShortcut, &QShortcut::activated, [this]() {
@@ -3580,22 +3552,7 @@ void MainWindow::applyCityRouteFilters() {
             }
         }
 
-        bool matchPill = true;
-        if (cityFilterMode == 1) {
-            QTableWidgetItem *depItem = tblCityRoutes->item(i, 1);
-            QString dep = depItem ? depItem->data(Qt::UserRole).toString() : "";
-            matchPill = (dep == "BX Trung Tâm");
-        } else if (cityFilterMode == 2) {
-            QTableWidgetItem *distItem = tblCityRoutes->item(i, 4);
-            double km = distItem ? distItem->data(Qt::UserRole).toDouble() : 999.0;
-            matchPill = (km < 20.0);
-        } else if (cityFilterMode == 3) {
-            QTableWidgetItem *arrItem = tblCityRoutes->item(i, 3);
-            QString arr = arrItem ? arrItem->text() : "";
-            matchPill = (arr == "21:00");
-        }
-
-        bool showRow = (matchSearch && matchPill);
+        bool showRow = matchSearch;
         tblCityRoutes->setRowHidden(i, !showRow);
         if (showRow) visibleCount++;
     }
