@@ -1450,7 +1450,7 @@ void ConsoleUI::handlePassengerPriority() {
     std::cout << "Đối tượng hiện tại : " << currentAccount->getPriorityCategoryLabel() << "\n";
     std::cout << "Trạng thái xác minh: " << currentAccount->getPriorityStatusLabel() << "\n";
     if (currentAccount->isPriorityApproved()) {
-        std::cout << "Ưu đãi đang áp dụng: Giảm " << static_cast<int>(currentAccount->getDiscountRate() * 100) << "% giá vé khi đặt vé.\n";
+        std::cout << "Ưu đãi đang áp dụng: Giảm " << static_cast<int>(currentAccount->getDiscountRate() * 100) << "% giá vé khi đặt vé xe buýt nội đô.\n";
     }
     if (!currentAccount->getFrontImagePath().empty()) {
         std::cout << "Ảnh mặt trước      : " << currentAccount->getFrontImagePath() << "\n";

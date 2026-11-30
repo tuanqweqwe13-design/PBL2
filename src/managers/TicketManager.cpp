@@ -6,9 +6,33 @@
 #include "models/ticket/CityBusTicket.h"
 #include "models/ticket/IntercityBusTicket.h"
 #include <algorithm>
+#include <ctime>
 #include <iostream>
 #include <iomanip>
 #include <vector>
+
+namespace {
+bool isDateBeforeToday(const std::string& ddmmyyyy) {
+    if (ddmmyyyy.length() != 10 || ddmmyyyy[2] != '/' || ddmmyyyy[5] != '/') return false;
+    int d = 0, m = 0, y = 0;
+    try {
+        d = std::stoi(ddmmyyyy.substr(0, 2));
+        m = std::stoi(ddmmyyyy.substr(3, 2));
+        y = std::stoi(ddmmyyyy.substr(6, 4));
+    } catch (...) {
+        return false;
+    }
+    std::time_t now = std::time(nullptr);
+    std::tm* lt = std::localtime(&now);
+    if (!lt) return false;
+    int curY = lt->tm_year + 1900;
+    int curM = lt->tm_mon + 1;
+    int curD = lt->tm_mday;
+    if (y != curY) return y < curY;
+    if (m != curM) return m < curM;
+    return d < curD;
+}
+}
 
 TicketManager::TicketManager() {}
 
@@ -30,6 +54,22 @@ bool TicketManager::cancelTicket(const std::string& ticketId, TripManager* tripM
         if (ticketList[i]->getTicketId() == ticketId) {
             if (ticketList[i]->getStatus() == TicketStatus::CANCELLED) {
                 return false;
+            }
+            if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(ticketList[i])) {
+                if (ct->getTicketType() == CityTicketType::SINGLE_PASS && ct->isSingleRideUsed()) {
+                    return false;
+                }
+                if (ct->isExpired(CityBusTicket::getCurrentDateStr())) {
+                    return false;
+                }
+            }
+            if (IntercityBusTicket* it = dynamic_cast<IntercityBusTicket*>(ticketList[i])) {
+                if (tripMgr != nullptr) {
+                    Trip* t = tripMgr->findTrip(it->getTripId());
+                    if (t != nullptr && isDateBeforeToday(t->getDepartureDate())) {
+                        return false;
+                    }
+                }
             }
             ticketList[i]->setStatus(TicketStatus::CANCELLED);
 

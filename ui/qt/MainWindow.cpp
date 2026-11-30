@@ -5733,12 +5733,12 @@ void MainWindow::onCancelTicket() {
                         "Vé đã được hủy khỏi hệ thống và chỗ ngồi đã được mở lại.");
     } else {
         if (lblCancelStatus) {
-            lblCancelStatus->setText("Không tìm thấy mã vé hoặc vé đã bị hủy trước đó.");
+            lblCancelStatus->setText("Không thể hủy (vé không tồn tại, đã hủy, đã sử dụng hoặc đã quá hạn / khởi hành).");
             lblCancelStatus->setStyleSheet("font-size: 12.5px; color: #c2410c; font-weight: 500; background: transparent; border: none;");
             lblCancelStatus->show();
         }
         showModernAlert(this, ModernDialogTone::Error, "Không thể hủy vé",
-                        "Không tìm thấy mã vé hoặc vé này đã bị hủy trước đó.");
+                        "Không tìm thấy mã vé hoặc vé đã hủy, đã quét sử dụng hoặc đã quá hạn / ngày khởi hành.");
     }
 }
 
@@ -6069,11 +6069,38 @@ void MainWindow::onBatchRemoveSelected() {
     }
 
     int deleted = 0;
+    int skippedInUse = 0;
     for (const QString& id : ids) {
         std::string s = id.toStdString();
         if (currentAdminTab == 0) {
+            bool inUse = false;
+            const LinkedList<Trip>& trips = tripMgr.getTripList();
+            for (int i = 0; i < trips.size(); i++) if (trips[i].getRouteId() == s) { inUse = true; break; }
+            if (!inUse) {
+                const LinkedList<Ticket*>& tickets = ticketMgr.getTicketList();
+                for (int i = 0; i < tickets.size(); i++) {
+                    if (tickets[i]->getStatus() == TicketStatus::PAID) {
+                        if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(tickets[i])) {
+                            if (ct->getRouteId() == s) { inUse = true; break; }
+                        }
+                    }
+                }
+            }
+            if (!inUse) {
+                const LinkedList<Bus*>& buses = busMgr.getBusList();
+                for (int i = 0; i < buses.size(); i++) {
+                    if (CityBus* cb = dynamic_cast<CityBus*>(buses[i])) {
+                        if (cb->getRouteId() == s) { inUse = true; break; }
+                    }
+                }
+            }
+            if (inUse) { skippedInUse++; continue; }
             if (routeMgr.removeRoute(s)) deleted++;
         } else if (currentAdminTab == 1) {
+            bool inUse = false;
+            const LinkedList<Trip>& trips = tripMgr.getTripList();
+            for (int i = 0; i < trips.size(); i++) if (trips[i].getBusPlate() == s) { inUse = true; break; }
+            if (inUse) { skippedInUse++; continue; }
             if (busMgr.removeBus(s)) deleted++;
         } else if (currentAdminTab == 3) {
             if (currentAccount && currentAccount->getUsername() == s) continue;
@@ -6085,8 +6112,14 @@ void MainWindow::onBatchRemoveSelected() {
         saveData();
         refreshAdminData();
         updateBatchDeleteButton();
-        showModernAlert(this, ModernDialogTone::Success, "Đã xóa hoàn tất",
-                        QString("Đã xóa %1 %2 khỏi hệ thống.").arg(deleted).arg(noun));
+        QString msg = QString("Đã xóa %1 %2 khỏi hệ thống.").arg(deleted).arg(noun);
+        if (skippedInUse > 0) {
+            msg += QString("\n(Đã bỏ qua %1 mục đang có chuyến/vé/xe hoạt động.)").arg(skippedInUse);
+        }
+        showModernAlert(this, ModernDialogTone::Success, "Đã xóa hoàn tất", msg);
+    } else if (skippedInUse > 0) {
+        showModernAlert(this, ModernDialogTone::Warning, "Không thể xóa",
+                        QString("Các %1 đã chọn đều đang có chuyến xe, xe hoặc vé hoạt động.").arg(noun));
     } else {
         showModernAlert(this, ModernDialogTone::Warning, "Không thể xóa",
                         "Không có mục hợp lệ nào được xóa (lưu ý không thể tự xóa tài khoản đang đăng nhập).");
@@ -6531,10 +6564,58 @@ void MainWindow::onEditRouteDirect(const QString& routeId) {
                     QString("Thông tin tuyến %1 đã được lưu lại.").arg(routeId));
 }
 
+static bool canDeleteRouteSafe(TripManager& tripMgr, TicketManager& ticketMgr, BusManager& busMgr,
+                               const std::string& routeId, QString& reason) {
+    const LinkedList<Trip>& trips = tripMgr.getTripList();
+    for (int i = 0; i < trips.size(); i++) {
+        if (trips[i].getRouteId() == routeId) {
+            reason = QString("Tuyến %1 đang có chuyến xe liên tỉnh gắn với nó.").arg(QString::fromStdString(routeId));
+            return false;
+        }
+    }
+    const LinkedList<Ticket*>& tickets = ticketMgr.getTicketList();
+    for (int i = 0; i < tickets.size(); i++) {
+        if (tickets[i]->getStatus() == TicketStatus::PAID) {
+            if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(tickets[i])) {
+                if (ct->getRouteId() == routeId) {
+                    reason = QString("Tuyến %1 đang có vé xe buýt nội đô đã thanh toán.").arg(QString::fromStdString(routeId));
+                    return false;
+                }
+            }
+        }
+    }
+    const LinkedList<Bus*>& buses = busMgr.getBusList();
+    for (int i = 0; i < buses.size(); i++) {
+        if (CityBus* cb = dynamic_cast<CityBus*>(buses[i])) {
+            if (cb->getRouteId() == routeId) {
+                reason = QString("Tuyến %1 đang có xe buýt nội đô phân công chạy.").arg(QString::fromStdString(routeId));
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static bool canDeleteBusSafe(TripManager& tripMgr, const std::string& busPlate, QString& reason) {
+    const LinkedList<Trip>& trips = tripMgr.getTripList();
+    for (int i = 0; i < trips.size(); i++) {
+        if (trips[i].getBusPlate() == busPlate) {
+            reason = QString("Xe %1 đang được phân công chạy chuyến liên tỉnh.").arg(QString::fromStdString(busPlate));
+            return false;
+        }
+    }
+    return true;
+}
+
 void MainWindow::onDeleteRouteDirect(const QString& routeId) {
     if (currentAccount && currentAccount->getRole() == UserRole::STAFF) {
         showModernAlert(this, ModernDialogTone::Warning, "Phân quyền",
                         "Tài khoản Nhân viên chỉ có quyền Tra cứu / Xem thông tin, không thể xóa.");
+        return;
+    }
+    QString blockReason;
+    if (!canDeleteRouteSafe(tripMgr, ticketMgr, busMgr, routeId.toStdString(), blockReason)) {
+        showModernAlert(this, ModernDialogTone::Warning, "Không thể xóa tuyến", blockReason);
         return;
     }
     if (!showModernConfirm(this, ModernDialogTone::Danger, "Xác nhận xóa tuyến",
@@ -6587,6 +6668,11 @@ void MainWindow::onDeleteBusDirect(const QString& busPlate) {
     if (currentAccount && currentAccount->getRole() == UserRole::STAFF) {
         showModernAlert(this, ModernDialogTone::Warning, "Phân quyền",
                         "Tài khoản Nhân viên chỉ có quyền Tra cứu / Xem thông tin, không thể xóa.");
+        return;
+    }
+    QString blockReason;
+    if (!canDeleteBusSafe(tripMgr, busPlate.toStdString(), blockReason)) {
+        showModernAlert(this, ModernDialogTone::Warning, "Không thể xóa xe", blockReason);
         return;
     }
     if (!showModernConfirm(this, ModernDialogTone::Danger, "Xác nhận xóa xe",
@@ -6880,6 +6966,12 @@ void MainWindow::onRemoveRoute() {
     rId = rId.trimmed();
     if (!ok || rId.isEmpty()) return;
 
+    QString blockReason;
+    if (!canDeleteRouteSafe(tripMgr, ticketMgr, busMgr, rId.toStdString(), blockReason)) {
+        showModernAlert(this, ModernDialogTone::Warning, "Không thể xóa tuyến", blockReason);
+        return;
+    }
+
     if (routeMgr.removeRoute(rId.toStdString())) {
         saveData();
         refreshAdminData();
@@ -7093,6 +7185,12 @@ void MainWindow::onRemoveBus() {
     );
     plate = plate.trimmed();
     if (!ok || plate.isEmpty()) return;
+
+    QString blockReason;
+    if (!canDeleteBusSafe(tripMgr, plate.toStdString(), blockReason)) {
+        showModernAlert(this, ModernDialogTone::Warning, "Không thể xóa xe", blockReason);
+        return;
+    }
 
     if (busMgr.removeBus(plate.toStdString())) {
         saveData();
@@ -8738,7 +8836,7 @@ void MainWindow::onOpenPriorityDialog() {
         : QString("  ·  Ngày hết hạn: %1").arg(QString::fromStdString(currentAccount->getPriorityExpiryDate()));
     QLabel *lblSub = new QLabel(
         QString("Tải lên ảnh 2 mặt thẻ (Học sinh/Sinh viên hoặc CCCD người cao tuổi) để Admin xác minh. "
-                "Sau khi được duyệt, bạn sẽ được giảm 50% khi đặt vé.\nTrạng thái hiện tại: %1 (%2)%3")
+                "Sau khi được duyệt, bạn sẽ được giảm 50% khi đặt vé xe buýt nội đô.\nTrạng thái hiện tại: %1 (%2)%3")
             .arg(QString::fromStdString(currentAccount->getPriorityStatusLabel()),
                  QString::fromStdString(currentAccount->getPriorityCategoryLabel()),
                  expText),
