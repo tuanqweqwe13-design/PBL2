@@ -4842,17 +4842,14 @@ void MainWindow::updateIntercityBookingSummary() {
     Trip* trip = tripId.empty() ? nullptr : tripMgr.findTrip(tripId);
     Route* r = trip ? routeMgr.findRoute(trip->getRouteId()) : nullptr;
     double basePrice = r ? r->getBasePrice() : 0.0;
-    double discountRate = (currentAccount != nullptr) ? currentAccount->getDiscountRate() : 0.0;
-    double unitPrice = basePrice * (1.0 - discountRate);
+    double unitPrice = basePrice;
     int seatCount = selectedSeats.size();
     double luggageFee = (seatCount > 0 && chkLuggage && chkLuggage->isChecked()) ? 20000.0 : 0.0;
 
     if (lblInterPriceLabel) {
-        QString discTag = (discountRate > 0.0) ? QString(" (-%1% Ưu tiên)").arg(static_cast<int>(discountRate * 100)) : "";
-        lblInterPriceLabel->setText(QString("Giá vé %1 × %2%3")
+        lblInterPriceLabel->setText(QString("Giá vé %1 × %2")
                                         .arg(unitPrice > 0.0 ? formatCurrencyVN(unitPrice) : "0 ₫")
-                                        .arg(seatCount)
-                                        .arg(discTag));
+                                        .arg(seatCount));
     }
     if (lblInterTicketPrice) {
         lblInterTicketPrice->setText(formatCurrencyVN(unitPrice * seatCount));
@@ -5140,16 +5137,7 @@ void MainWindow::onBookIntercityTicket() {
     double luggageFee = chkLuggage->isChecked() ? 20000.0 : 0.0;
     Route* r = routeMgr.findRoute(trip->getRouteId());
     double basePrice = r ? r->getBasePrice() : 70000.0;
-    double discountRate = 0.0;
-    if (currentAccount != nullptr) {
-        std::string myPhone = resolveCurrentUserPhone();
-        bool isSelfBooking = (!myPhone.empty() && phone == myPhone) ||
-                             (myPhone.empty() && name == currentAccount->getFullName());
-        if (isSelfBooking) {
-            discountRate = currentAccount->getDiscountRate();
-        }
-    }
-    double finalUnitBase = basePrice * (1.0 - discountRate);
+    double finalUnitBase = basePrice;
     std::string todayStr = CityBusTicket::getCurrentDateStr();
 
     QStringList bookedIds;
@@ -5176,11 +5164,6 @@ void MainWindow::onBookIntercityTicket() {
         {"Ghế đã đặt", QString("Ghế %1 (%2 ghế)").arg(bookedSeatLabels.join(", ")).arg(seatsToBook.size())},
         {"Lộ trình", QString("%1 \u203A %2").arg(QString::fromStdString(pickup), QString::fromStdString(dropoff))}
     };
-    if (discountRate > 0.0) {
-        details.append({"Ưu đãi", QString("%1 (Giảm %2%)")
-                                      .arg(QString::fromStdString(currentAccount->getPriorityCategoryLabel()))
-                                      .arg(static_cast<int>(discountRate * 100))});
-    }
     showTicketReceiptDialog(
         this,
         "Đặt ghế liên tỉnh thành công!",

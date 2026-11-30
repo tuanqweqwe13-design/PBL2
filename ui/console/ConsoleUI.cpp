@@ -246,13 +246,6 @@ void ConsoleUI::handleBuyIntercityTicket() {
 
     Route* r = routeMgr.findRoute(trip->getRouteId());
     double basePrice = r ? r->getBasePrice() : 70000.0;
-    double discountRate = (currentAccount != nullptr) ? currentAccount->getDiscountRate() : 0.0;
-    if (discountRate > 0.0) {
-        basePrice = basePrice * (1.0 - discountRate);
-        std::cout << "-> Áp dụng ưu đãi Đối tượng ưu tiên (" << currentAccount->getPriorityCategoryLabel()
-                  << "): Giảm " << static_cast<int>(discountRate * 100)
-                  << "% -> Giá vé còn " << static_cast<long long>(basePrice) << " VNĐ\n";
-    }
     std::string pickup = r ? r->getDeparture() : "Bến xe khởi hành";
     std::string dropoff = r ? r->getDestination() : "Bến xe đến";
 
