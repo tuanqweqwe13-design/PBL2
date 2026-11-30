@@ -512,14 +512,10 @@ static QWidget* createRoutePlateWidget(const QString& routeId, bool isCity = tru
 
     QLabel *lbl = new QLabel(routeId, w);
     lbl->setAlignment(Qt::AlignCenter);
-    lbl->setMinimumWidth(52);
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono.setPointSize(9);
-    mono.setWeight(QFont::Bold);
-    lbl->setFont(mono);
+    lbl->setMinimumWidth(56);
     lbl->setStyleSheet(isCity
-        ? "background-color: #1d6fe0; color: #ffffff; border: none; border-radius: 8px; padding: 3px 9px;"
-        : "background-color: #e6f1fd; color: #0c2340; border: 1px solid #bcd3e8; border-radius: 8px; padding: 3px 9px;");
+        ? "background-color: #1d6fe0; color: #ffffff; border: none; border-radius: 10px; padding: 3px 10px; font-size: 12px; font-weight: 700;"
+        : "background-color: #e6f1fd; color: #0c2340; border: 1px solid #bcd3e8; border-radius: 10px; padding: 3px 10px; font-size: 12px; font-weight: 700;");
 
     lay->addWidget(lbl);
     return w;
@@ -5465,7 +5461,7 @@ QWidget* MainWindow::createAdminManageTab() {
     tblAdminRoutes->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     tblAdminRoutes->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
     tblAdminRoutes->setColumnWidth(0, 60);
-    tblAdminRoutes->setColumnWidth(1, 100);
+    tblAdminRoutes->setColumnWidth(1, 136);
     tblAdminRoutes->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     tblAdminRoutes->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
     tblAdminRoutes->setColumnWidth(4, 130);
@@ -7525,7 +7521,7 @@ QWidget* MainWindow::createAdminStatsTab() {
     tblTopRoutes->setItemDelegateForColumn(4, new MetricBarDelegate(tblTopRoutes));
     tblTopRoutes->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     tblTopRoutes->setColumnWidth(0, 72);
-    tblTopRoutes->setColumnWidth(1, 96);
+    tblTopRoutes->setColumnWidth(1, 136);
     tblTopRoutes->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     tblTopRoutes->setColumnWidth(3, 172);
     tblTopRoutes->setColumnWidth(4, 175);
