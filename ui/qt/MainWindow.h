@@ -158,7 +158,6 @@ private:
 
     QLineEdit *txtSearchPhone;
     QPushButton *btnSearchPhone;
-    QComboBox *cbLookupSort;
     QTableWidget *tblLookupTickets;
     QLabel *lblLookupFooter;
     QLineEdit *txtCancelId;

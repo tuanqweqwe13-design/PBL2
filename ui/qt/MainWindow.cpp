@@ -2328,7 +2328,7 @@ MainWindow::MainWindow(QWidget *parent)
       cbIntercityTrips(nullptr), lblTripRouteVal(nullptr), lblTripPlateVal(nullptr),
       lblTripSeatsVal(nullptr), seatChipsContainer(nullptr), seatChipsLayout(nullptr),
       lblInterPriceLabel(nullptr), lblInterTicketPrice(nullptr), lblInterTotalPrice(nullptr),
-      txtSearchPhone(nullptr), btnSearchPhone(nullptr), cbLookupSort(nullptr),
+      txtSearchPhone(nullptr), btnSearchPhone(nullptr),
       lblCancelStatus(nullptr), txtScanTicketId(nullptr), cbScanRouteId(nullptr), btnScanTicket(nullptr), lblScanStatus(nullptr),
       tblAdminAccounts(nullptr), tblAdminPriority(nullptr), currentAdminTab(0),
       btnNavRoutes(nullptr), btnNavBuses(nullptr), btnNavDrivers(nullptr), btnNavAccounts(nullptr), btnNavPriority(nullptr),
@@ -2962,16 +2962,6 @@ QWidget* MainWindow::createLookupHeroWidget() {
         "QPushButton:hover { background-color: #185ec2; }"
     );
     searchBarRow->addWidget(btnSearchPhone);
-
-    cbLookupSort = new QComboBox(w);
-    cbLookupSort->addItem("Sắp xếp: Mặc định", 0);
-    cbLookupSort->addItem("Hạn dùng (Cũ / hết hạn trước)", 1);
-    cbLookupSort->addItem("Hạn dùng (Mới nhất trước)", 2);
-    cbLookupSort->addItem("Loại vé (Lượt › Tháng › Liên tỉnh)", 3);
-    cbLookupSort->addItem("Trạng thái (Đã thanh toán trước)", 4);
-    cbLookupSort->addItem("Trạng thái (Đã hủy trước)", 5);
-    configureModernCombo(cbLookupSort, 44, 22);
-    searchBarRow->addWidget(cbLookupSort);
 
     lay->addLayout(searchBarRow);
     return w;
@@ -4915,29 +4905,6 @@ QWidget* MainWindow::createLookupCancelTab() {
     tblLookupTickets->setColumnWidth(7, 64);
     tblLookupTickets->horizontalHeader()->setSectionsClickable(true);
     tblLookupTickets->horizontalHeader()->setCursor(Qt::PointingHandCursor);
-    if (cbLookupSort) {
-        connect(cbLookupSort, QOverload<int>::of(&QComboBox::currentIndexChanged), [this](int) {
-            onSearchPhone();
-        });
-    }
-    connect(tblLookupTickets->horizontalHeader(), &QHeaderView::sectionClicked, [this](int logicalIdx) {
-        if (!cbLookupSort) return;
-        int curMode = cbLookupSort->currentData().toInt();
-        int nextMode = curMode;
-        if (logicalIdx == 3) {
-            nextMode = (curMode == 3) ? 0 : 3;
-        } else if (logicalIdx == 4) {
-            nextMode = (curMode == 1) ? 2 : 1;
-        } else if (logicalIdx == 6) {
-            nextMode = (curMode == 4) ? 5 : 4;
-        } else {
-            return;
-        }
-        int idx = cbLookupSort->findData(nextMode);
-        if (idx >= 0) {
-            cbLookupSort->setCurrentIndex(idx);
-        }
-    });
     leftLay->addWidget(tblLookupTickets, 1);
 
     QHBoxLayout *lookupFooter = new QHBoxLayout();
@@ -5189,73 +5156,6 @@ void MainWindow::onSearchPhone() {
         }
         if (match) {
             matched.push_back(list[i]);
-        }
-    }
-
-    int sortMode = cbLookupSort ? cbLookupSort->currentData().toInt() : 0;
-    auto getTicketTypeRank = [](Ticket* t) -> int {
-        if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(t)) {
-            if (ct->getTicketType() == CityTicketType::SINGLE_PASS) return 0;
-            if (ct->getTicketType() == CityTicketType::MONTHLY_SINGLE_ROUTE) return 1;
-            return 2;
-        }
-        return 3;
-    };
-    auto getTicketExpiryDate = [this](Ticket* t) -> QDate {
-        if (CityBusTicket* ct = dynamic_cast<CityBusTicket*>(t)) {
-            QString s = QString::fromStdString(ct->getExpiryDate().empty() ? ct->getBookingDate() : ct->getExpiryDate());
-            return QDate::fromString(s, "dd/MM/yyyy");
-        }
-        if (IntercityBusTicket* it = dynamic_cast<IntercityBusTicket*>(t)) {
-            if (Trip* tr = tripMgr.findTrip(it->getTripId())) {
-                QDate d = QDate::fromString(QString::fromStdString(tr->getDepartureDate()), "dd/MM/yyyy");
-                if (d.isValid()) return d;
-            }
-        }
-        return QDate::fromString(QString::fromStdString(t->getBookingDate()), "dd/MM/yyyy");
-    };
-
-    if (sortMode == 1 || sortMode == 2) {
-        bool asc = (sortMode == 1);
-        std::stable_sort(matched.begin(), matched.end(), [&](Ticket* a, Ticket* b) {
-            QDate da = getTicketExpiryDate(a);
-            QDate db = getTicketExpiryDate(b);
-            if (da.isValid() != db.isValid()) return da.isValid();
-            if (da == db) return false;
-            return asc ? (da < db) : (da > db);
-        });
-    } else if (sortMode == 3) {
-        std::stable_sort(matched.begin(), matched.end(), [&](Ticket* a, Ticket* b) {
-            return getTicketTypeRank(a) < getTicketTypeRank(b);
-        });
-    } else if (sortMode == 4 || sortMode == 5) {
-        bool paidFirst = (sortMode == 4);
-        std::stable_sort(matched.begin(), matched.end(), [&](Ticket* a, Ticket* b) {
-            bool pa = (a->getStatus() == TicketStatus::PAID);
-            bool pb = (b->getStatus() == TicketStatus::PAID);
-            if (pa == pb) return false;
-            return paidFirst ? pa : !pa;
-        });
-    }
-
-    if (tblLookupTickets->horizontalHeader()) {
-        if (sortMode == 1) {
-            tblLookupTickets->horizontalHeader()->setSortIndicatorShown(true);
-            tblLookupTickets->horizontalHeader()->setSortIndicator(4, Qt::AscendingOrder);
-        } else if (sortMode == 2) {
-            tblLookupTickets->horizontalHeader()->setSortIndicatorShown(true);
-            tblLookupTickets->horizontalHeader()->setSortIndicator(4, Qt::DescendingOrder);
-        } else if (sortMode == 3) {
-            tblLookupTickets->horizontalHeader()->setSortIndicatorShown(true);
-            tblLookupTickets->horizontalHeader()->setSortIndicator(3, Qt::AscendingOrder);
-        } else if (sortMode == 4) {
-            tblLookupTickets->horizontalHeader()->setSortIndicatorShown(true);
-            tblLookupTickets->horizontalHeader()->setSortIndicator(6, Qt::AscendingOrder);
-        } else if (sortMode == 5) {
-            tblLookupTickets->horizontalHeader()->setSortIndicatorShown(true);
-            tblLookupTickets->horizontalHeader()->setSortIndicator(6, Qt::DescendingOrder);
-        } else {
-            tblLookupTickets->horizontalHeader()->setSortIndicatorShown(false);
         }
     }
 
