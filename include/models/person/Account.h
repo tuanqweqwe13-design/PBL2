@@ -30,6 +30,7 @@ private:
     PriorityStatus priorityStatus;
     std::string frontImagePath;
     std::string backImagePath;
+    std::string priorityExpiryDate;
 
 public:
     Account();
@@ -39,7 +40,8 @@ public:
             PassengerCategory priorityCategory = PassengerCategory::NORMAL,
             PriorityStatus priorityStatus = PriorityStatus::NONE,
             const std::string& frontImagePath = "",
-            const std::string& backImagePath = "");
+            const std::string& backImagePath = "",
+            const std::string& priorityExpiryDate = "");
     ~Account();
 
     std::string getUsername() const;
@@ -81,6 +83,10 @@ public:
     std::string getBackImagePath() const;
     void setBackImagePath(const std::string& path);
 
+    std::string getPriorityExpiryDate() const;
+    void setPriorityExpiryDate(const std::string& exp);
+
+    bool isPriorityExpired() const;
     bool isPriorityApproved() const;
     double getDiscountRate() const;
     std::string getPriorityCategoryLabel() const;

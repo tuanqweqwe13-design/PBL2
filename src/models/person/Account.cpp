@@ -8,17 +8,19 @@ Account::Account()
       gender(""), birthDate(""), phone(""),
       priorityCategory(PassengerCategory::NORMAL),
       priorityStatus(PriorityStatus::NONE),
-      frontImagePath(""), backImagePath("") {}
+      frontImagePath(""), backImagePath(""), priorityExpiryDate("") {}
 
 Account::Account(const std::string& username, const std::string& password, UserRole role,
                  const std::string& fullName, const std::string& gender,
                  const std::string& birthDate, const std::string& phone,
                  PassengerCategory priorityCategory, PriorityStatus priorityStatus,
-                 const std::string& frontImagePath, const std::string& backImagePath)
+                 const std::string& frontImagePath, const std::string& backImagePath,
+                 const std::string& priorityExpiryDate)
     : username(username), password(password), role(role), fullName(fullName),
       gender(gender), birthDate(birthDate), phone(phone),
       priorityCategory(priorityCategory), priorityStatus(priorityStatus),
-      frontImagePath(frontImagePath), backImagePath(backImagePath) {}
+      frontImagePath(frontImagePath), backImagePath(backImagePath),
+      priorityExpiryDate(priorityExpiryDate) {}
 
 Account::~Account() {}
 
@@ -151,10 +153,43 @@ void Account::setBackImagePath(const std::string& path) {
     this->backImagePath = path;
 }
 
+std::string Account::getPriorityExpiryDate() const {
+    return priorityExpiryDate;
+}
+
+void Account::setPriorityExpiryDate(const std::string& exp) {
+    this->priorityExpiryDate = exp;
+}
+
+bool Account::isPriorityExpired() const {
+    if (priorityExpiryDate.empty()) return false;
+    if (priorityExpiryDate.length() != 10 || priorityExpiryDate[2] != '/' || priorityExpiryDate[5] != '/') {
+        return false;
+    }
+    int d = 0, m = 0, y = 0;
+    try {
+        d = std::stoi(priorityExpiryDate.substr(0, 2));
+        m = std::stoi(priorityExpiryDate.substr(3, 2));
+        y = std::stoi(priorityExpiryDate.substr(6, 4));
+    } catch (...) {
+        return false;
+    }
+    std::time_t now = std::time(nullptr);
+    std::tm* lt = std::localtime(&now);
+    if (!lt) return false;
+    int curY = lt->tm_year + 1900;
+    int curM = lt->tm_mon + 1;
+    int curD = lt->tm_mday;
+    if (y != curY) return y < curY;
+    if (m != curM) return m < curM;
+    return d < curD;
+}
+
 bool Account::isPriorityApproved() const {
     return role == UserRole::USER &&
            priorityStatus == PriorityStatus::APPROVED &&
-           priorityCategory != PassengerCategory::NORMAL;
+           priorityCategory != PassengerCategory::NORMAL &&
+           !isPriorityExpired();
 }
 
 double Account::getDiscountRate() const {
@@ -183,7 +218,7 @@ std::string Account::getPriorityStatusLabel() const {
         case PriorityStatus::PENDING:
             return "Chờ duyệt";
         case PriorityStatus::APPROVED:
-            return "Đã duyệt";
+            return isPriorityExpired() ? "Hết hạn" : "Đã duyệt";
         case PriorityStatus::REJECTED:
             return "Từ chối";
         case PriorityStatus::NONE:
@@ -208,6 +243,13 @@ bool Account::validatePhone(const std::string& phone, std::string* errorMsg) {
     }
     if (phone[0] != '0') {
         if (errorMsg) *errorMsg = "Số điện thoại hợp lệ phải bắt đầu bằng chữ số 0 (VD: 0905123456).";
+        return false;
+    }
+    char second = phone[1];
+    if (second != '3' && second != '5' && second != '7' && second != '8' && second != '9') {
+        if (errorMsg) {
+            *errorMsg = "Đầu số điện thoại Việt Nam hợp lệ phải bắt đầu bằng 03, 05, 07, 08 hoặc 09 (VD: 0905123456).";
+        }
         return false;
     }
     return true;

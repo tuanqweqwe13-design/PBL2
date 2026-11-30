@@ -1767,6 +1767,10 @@ void ConsoleUI::registerAccountInteractive(UserRole role, const std::string& hea
     }
 
     std::string phone = promptValidatedPhone("Nhập số điện thoại (10 chữ số, bắt đầu bằng 0): ");
+    while (accMgr.isPhoneUsed(phone)) {
+        std::cout << "[!] Số điện thoại này đã được đăng ký cho tài khoản khác.\n";
+        phone = promptValidatedPhone("Nhập số điện thoại khác (10 chữ số, bắt đầu bằng 0): ");
+    }
 
     std::string p, pConfirm;
     std::cout << "Nhập mật khẩu: ";

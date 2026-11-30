@@ -30,11 +30,24 @@ Account* AccountManager::findAccount(const std::string& username) {
     return nullptr;
 }
 
+bool AccountManager::isPhoneUsed(const std::string& phone, const std::string& excludeUsername) const {
+    if (phone.empty()) return false;
+    for (int i = 0; i < accountList.size(); i++) {
+        if (!excludeUsername.empty() && accountList[i].getUsername() == excludeUsername) {
+            continue;
+        }
+        if (accountList[i].getPhone() == phone) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool AccountManager::registerAccount(const std::string& username, const std::string& password,
                                      UserRole role, const std::string& fullName,
                                      const std::string& gender, const std::string& birthDate,
                                      const std::string& phone) {
-    if (findAccount(username) != nullptr) {
+    if (findAccount(username) != nullptr || isPhoneUsed(phone)) {
         return false;
     }
     accountList.add(Account(username, password, role, fullName, gender, birthDate, phone));

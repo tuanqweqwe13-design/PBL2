@@ -15,6 +15,7 @@ public:
     void addAccount(const Account& acc);
     Account* authenticate(const std::string& username, const std::string& password);
     Account* findAccount(const std::string& username);
+    bool isPhoneUsed(const std::string& phone, const std::string& excludeUsername = "") const;
     bool registerAccount(const std::string& username, const std::string& password,
                          UserRole role = UserRole::USER, const std::string& fullName = "",
                          const std::string& gender = "", const std::string& birthDate = "",

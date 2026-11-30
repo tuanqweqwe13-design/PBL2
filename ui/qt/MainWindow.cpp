@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QDate>
+#include <QDateEdit>
 #include <QFile>
 #include <QFileDialog>
 #include <QDir>
@@ -43,6 +44,8 @@
 #include <QShortcut>
 #include <QKeySequence>
 #include <QVariantAnimation>
+#include <QScrollBar>
+#include <QDateTime>
 #include <QTime>
 #include <QSet>
 #include <algorithm>
@@ -2949,7 +2952,7 @@ QWidget* MainWindow::createMainAppPage() {
         "QPushButton { background-color: transparent; color: #0c2340; font-weight: 500; font-size: 13px; min-height: 32px; padding: 0 15px; border-radius: 16px; border: 1px solid #bcd3e8; }"
         "QPushButton:hover { background-color: #e6f1fd; border-color: #bcd3e8; color: #0c2340; }";
 
-    btnPriority = new QPushButton("Đối tượng ưu tiên", skyBand);
+    btnPriority = new QPushButton("Đăng ký đối tượng ưu tiên", skyBand);
     btnPriority->setCursor(Qt::PointingHandCursor);
     btnPriority->setStyleSheet(pillHeaderBtn);
 
@@ -2989,18 +2992,34 @@ QWidget* MainWindow::createMainAppPage() {
     }
     navLay->addStretch(1);
     skyBandLay->addLayout(navLay);
+    mainLayout->addWidget(skyBand);
 
-    skyHeroStack = new AutoFitStackedWidget(skyBand);
+    // Collapsible cloud hero container (hero content + scalloped cloud edge)
+    QWidget *collapsibleCloudWrap = new QWidget(page);
+    collapsibleCloudWrap->setStyleSheet("background: transparent; border: none;");
+    QVBoxLayout *cloudWrapLay = new QVBoxLayout(collapsibleCloudWrap);
+    cloudWrapLay->setContentsMargins(0, 0, 0, 0);
+    cloudWrapLay->setSpacing(0);
+
+    QFrame *heroWhiteBand = new QFrame(collapsibleCloudWrap);
+    heroWhiteBand->setObjectName("heroWhiteBand");
+    heroWhiteBand->setStyleSheet("QFrame#heroWhiteBand { background-color: #ffffff; border: none; }");
+    QVBoxLayout *heroBandLay = new QVBoxLayout(heroWhiteBand);
+    heroBandLay->setContentsMargins(28, 0, 28, 10);
+    heroBandLay->setSpacing(0);
+
+    skyHeroStack = new AutoFitStackedWidget(heroWhiteBand);
     skyHeroStack->setStyleSheet("background: transparent; border: none;");
     skyHeroStack->addWidget(createCityHeroWidget());
     skyHeroStack->addWidget(createIntercityHeroWidget());
     skyHeroStack->addWidget(createLookupHeroWidget());
     skyHeroStack->addWidget(createAdminHeroWidget());
     skyHeroStack->addWidget(createStatsHeroWidget());
-    skyBandLay->addWidget(skyHeroStack);
+    heroBandLay->addWidget(skyHeroStack);
 
-    mainLayout->addWidget(skyBand);
-    mainLayout->addWidget(new CloudEdgeWidget(page));
+    cloudWrapLay->addWidget(heroWhiteBand);
+    cloudWrapLay->addWidget(new CloudEdgeWidget(collapsibleCloudWrap));
+    mainLayout->addWidget(collapsibleCloudWrap);
 
     mainTabs = new QTabWidget(page);
     mainTabs->tabBar()->hide();
@@ -3017,9 +3036,69 @@ QWidget* MainWindow::createMainAppPage() {
 
     mainLayout->addWidget(mainTabs, 1);
 
+    // Smoothly collapse cloud hero when scrolling down, leaving compact DanaBus + tabs bar
+    QVariantAnimation *heroCollapseAnim = new QVariantAnimation(page);
+    heroCollapseAnim->setDuration(190);
+    heroCollapseAnim->setEasingCurve(QEasingCurve::OutCubic);
+    collapsibleCloudWrap->setProperty("heroCollapsed", false);
+
+    connect(heroCollapseAnim, &QVariantAnimation::valueChanged, [collapsibleCloudWrap](const QVariant& val) {
+        collapsibleCloudWrap->setMaximumHeight(val.toInt());
+    });
+    connect(heroCollapseAnim, &QVariantAnimation::finished, [collapsibleCloudWrap, skyBand]() {
+        bool collapsed = collapsibleCloudWrap->property("heroCollapsed").toBool();
+        if (collapsed) {
+            collapsibleCloudWrap->setMaximumHeight(0);
+            skyBand->setStyleSheet("QFrame#skyHeaderBand { background-color: #ffffff; border: none; border-bottom: 1px solid #d3e5f5; }");
+        } else {
+            collapsibleCloudWrap->setMaximumHeight(16777215);
+            skyBand->setStyleSheet("QFrame#skyHeaderBand { background-color: #ffffff; border: none; }");
+        }
+    });
+
+    auto setHeroCollapsed = [collapsibleCloudWrap, skyBand, heroCollapseAnim](bool collapse) {
+        bool currentlyCollapsed = collapsibleCloudWrap->property("heroCollapsed").toBool();
+        if (currentlyCollapsed == collapse) return;
+        collapsibleCloudWrap->setProperty("heroCollapsed", collapse);
+        collapsibleCloudWrap->setProperty("lastToggleMs", QDateTime::currentMSecsSinceEpoch());
+
+        int expandedH = qMax(1, collapsibleCloudWrap->sizeHint().height());
+        int startH = collapse ? collapsibleCloudWrap->height() : 0;
+        int endH = collapse ? 0 : expandedH;
+
+        if (!collapse) {
+            skyBand->setStyleSheet("QFrame#skyHeaderBand { background-color: #ffffff; border: none; }");
+        }
+        heroCollapseAnim->stop();
+        heroCollapseAnim->setStartValue(startH);
+        heroCollapseAnim->setEndValue(endH);
+        heroCollapseAnim->start();
+    };
+
+    for (int t = 0; t < mainTabs->count(); t++) {
+        QWidget *tabW = mainTabs->widget(t);
+        const QList<QAbstractScrollArea*> areas = tabW->findChildren<QAbstractScrollArea*>();
+        for (QAbstractScrollArea *sa : areas) {
+            if (!qobject_cast<QScrollArea*>(sa) && !qobject_cast<QTableWidget*>(sa)) continue;
+            QScrollBar *vBar = sa->verticalScrollBar();
+            if (!vBar) continue;
+            connect(vBar, &QScrollBar::valueChanged, [heroCollapseAnim, collapsibleCloudWrap, setHeroCollapsed](int val) {
+                if (heroCollapseAnim->state() == QAbstractAnimation::Running) return;
+                qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - collapsibleCloudWrap->property("lastToggleMs").toLongLong();
+                if (elapsed < 350) return;
+                bool isCollapsed = collapsibleCloudWrap->property("heroCollapsed").toBool();
+                if (!isCollapsed && val > 18) {
+                    setHeroCollapsed(true);
+                } else if (isCollapsed && val <= 2) {
+                    setHeroCollapsed(false);
+                }
+            });
+        }
+    }
+
     syncTopNavSelection(0);
 
-    connect(mainTabs, &QTabWidget::currentChanged, [this](int index) {
+    connect(mainTabs, &QTabWidget::currentChanged, [this, setHeroCollapsed](int index) {
         syncTopNavSelection(index);
         if (skyHeroStack && index >= 0 && index < skyHeroStack->count()) {
             skyHeroStack->setCurrentIndex(index);
@@ -3033,6 +3112,18 @@ QWidget* MainWindow::createMainAppPage() {
         else if (index == 3) refreshAdminData();
         else if (index == 4) refreshAnalyticsData();
 
+        bool anyScrolled = false;
+        if (QWidget *curPage = mainTabs->widget(index)) {
+            const QList<QAbstractScrollArea*> areas = curPage->findChildren<QAbstractScrollArea*>();
+            for (QAbstractScrollArea *sa : areas) {
+                if (!qobject_cast<QScrollArea*>(sa) && !qobject_cast<QTableWidget*>(sa)) continue;
+                if (sa->verticalScrollBar() && sa->verticalScrollBar()->value() > 18) {
+                    anyScrolled = true;
+                    break;
+                }
+            }
+        }
+        setHeroCollapsed(anyScrolled);
         animateTabTransition(index);
     });
 
@@ -4081,7 +4172,15 @@ void MainWindow::onBookCityTicket() {
         }
     }
 
-    double discountRate = (currentAccount != nullptr) ? currentAccount->getDiscountRate() : 0.0;
+    double discountRate = 0.0;
+    if (currentAccount != nullptr) {
+        std::string myPhone = resolveCurrentUserPhone();
+        bool isSelfBooking = (!myPhone.empty() && phone == myPhone) ||
+                             (myPhone.empty() && name == currentAccount->getFullName());
+        if (isSelfBooking) {
+            discountRate = currentAccount->getDiscountRate();
+        }
+    }
     if (discountRate > 0.0) {
         basePrice = basePrice * (1.0 - discountRate);
     }
@@ -5041,7 +5140,15 @@ void MainWindow::onBookIntercityTicket() {
     double luggageFee = chkLuggage->isChecked() ? 20000.0 : 0.0;
     Route* r = routeMgr.findRoute(trip->getRouteId());
     double basePrice = r ? r->getBasePrice() : 70000.0;
-    double discountRate = (currentAccount != nullptr) ? currentAccount->getDiscountRate() : 0.0;
+    double discountRate = 0.0;
+    if (currentAccount != nullptr) {
+        std::string myPhone = resolveCurrentUserPhone();
+        bool isSelfBooking = (!myPhone.empty() && phone == myPhone) ||
+                             (myPhone.empty() && name == currentAccount->getFullName());
+        if (isSelfBooking) {
+            discountRate = currentAccount->getDiscountRate();
+        }
+    }
     double finalUnitBase = basePrice * (1.0 - discountRate);
     std::string todayStr = CityBusTicket::getCurrentDateStr();
 
@@ -5391,10 +5498,16 @@ void MainWindow::onSearchPhone() {
 
     // Đối với tài khoản khách hàng: Bắt buộc chỉ hiển thị vé của chính khách đó
     if (isCustomer) {
-        std::string myPhone = searchPhone.empty() ? resolveCurrentUserPhone() : searchPhone;
+        std::string myPhone = resolveCurrentUserPhone();
         if (!myPhone.empty()) {
             searchPhone = myPhone;
-            txtSearchPhone->setText(QString::fromStdString(myPhone));
+            QString expectedText = QString::fromStdString(myPhone);
+            if (txtSearchPhone->text() != expectedText) {
+                QSignalBlocker blocker(txtSearchPhone);
+                txtSearchPhone->setText(expectedText);
+            }
+        } else {
+            searchPhone.clear();
         }
 
         // Nếu khách chưa có số điện thoại nào thì không hiển thị vé của ai khác
@@ -5409,15 +5522,16 @@ void MainWindow::onSearchPhone() {
     for (int i = 0; i < list.size(); i++) {
         bool match = false;
         if (isCustomer) {
-            // Khách hàng: CHỈ hiển thị vé có SĐT khớp hoặc Tên khớp với tài khoản
-            if (!searchPhone.empty() && list[i]->getPassengerPhone() == searchPhone) {
+            // Khách hàng: CHỈ hiển thị vé có SĐT khớp với tài khoản (chỉ fallback theo tên khi vé chưa có SĐT)
+            const std::string& ticketPhone = list[i]->getPassengerPhone();
+            if (!searchPhone.empty() && ticketPhone == searchPhone) {
                 match = true;
-            } else if (list[i]->getPassengerName() == currentAccount->getFullName()) {
+            } else if (ticketPhone.empty() && list[i]->getPassengerName() == currentAccount->getFullName()) {
                 match = true;
             }
         } else {
-            // Quản trị viên / Nhân viên: Nếu để trống thì hiển thị toàn bộ vé, có nhập thì lọc theo SĐT
-            if (searchPhone.empty() || list[i]->getPassengerPhone() == searchPhone) {
+            // Quản trị viên / Nhân viên: Nếu để trống thì hiển thị toàn bộ vé, có nhập thì lọc theo chuỗi con SĐT
+            if (searchPhone.empty() || list[i]->getPassengerPhone().find(searchPhone) != std::string::npos) {
                 match = true;
             }
         }
@@ -5602,6 +5716,20 @@ void MainWindow::onCancelTicket() {
         return;
     }
 
+    if (currentAccount && currentAccount->getRole() == UserRole::USER) {
+        if (Ticket* target = ticketMgr.findTicket(tId)) {
+            std::string myPhone = resolveCurrentUserPhone();
+            const std::string& tPhone = target->getPassengerPhone();
+            bool isOwner = (!myPhone.empty() && tPhone == myPhone) ||
+                           (tPhone.empty() && target->getPassengerName() == currentAccount->getFullName());
+            if (!isOwner) {
+                showModernAlert(this, ModernDialogTone::Error, "Không có quyền hủy vé",
+                                "Bạn chỉ có thể hủy vé thuộc tài khoản / số điện thoại của mình.");
+                return;
+            }
+        }
+    }
+
     if (!showModernConfirm(this, ModernDialogTone::Danger, "Xác nhận hủy vé",
                            QString("Bạn có chắc chắn muốn hủy vé mã %1? Ghế đã đặt (nếu có) sẽ được mở lại.").arg(QString::fromStdString(tId)),
                            "Xác nhận hủy", "Quay lại")) {
@@ -5632,6 +5760,11 @@ void MainWindow::onCancelTicket() {
 }
 
 void MainWindow::onScanCityTicket() {
+    if (currentAccount && currentAccount->getRole() == UserRole::USER) {
+        showModernAlert(this, ModernDialogTone::Warning, "Phân quyền",
+                        "Chỉ Nhân viên hoặc Quản trị viên mới có quyền quét vé lên xe.");
+        return;
+    }
     std::string tId = txtScanTicketId ? txtScanTicketId->text().trimmed().toStdString() : "";
     if (tId.empty()) {
         showModernAlert(this, ModernDialogTone::Warning, "Chưa nhập mã vé",
@@ -5784,17 +5917,18 @@ QWidget* MainWindow::createAdminManageTab() {
     installTableZoom(tblAdminPriority);
     applyCleanTableStyle(tblAdminPriority, 44);
     applyCardElevation(tblAdminPriority, 20, 4, 14);
-    tblAdminPriority->setColumnCount(7);
-    tblAdminPriority->setHorizontalHeaderLabels({"STT", "Tên đăng nhập", "Họ và tên", "SĐT", "Đối tượng ưu tiên", "Trạng thái", "Thao tác"});
+    tblAdminPriority->setColumnCount(8);
+    tblAdminPriority->setHorizontalHeaderLabels({"STT", "Tên đăng nhập", "Họ và tên", "SĐT", "Đối tượng ưu tiên", "Ngày hết hạn", "Trạng thái", "Thao tác"});
     tblAdminPriority->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     tblAdminPriority->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
     tblAdminPriority->setColumnWidth(0, 58);
-    tblAdminPriority->setColumnWidth(1, 130);
+    tblAdminPriority->setColumnWidth(1, 125);
     tblAdminPriority->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-    tblAdminPriority->setColumnWidth(3, 120);
-    tblAdminPriority->setColumnWidth(4, 175);
-    tblAdminPriority->setColumnWidth(5, 145);
-    tblAdminPriority->setColumnWidth(6, 135);
+    tblAdminPriority->setColumnWidth(3, 115);
+    tblAdminPriority->setColumnWidth(4, 165);
+    tblAdminPriority->setColumnWidth(5, 115);
+    tblAdminPriority->setColumnWidth(6, 145);
+    tblAdminPriority->setColumnWidth(7, 130);
     pLay->addWidget(tblAdminPriority, 1);
     stackAdmin->addWidget(pageP);
 
@@ -6185,17 +6319,27 @@ void MainWindow::refreshAdminData() {
 
             tblAdminPriority->setItem(row, 4, new QTableWidgetItem(QString::fromStdString(acc.getPriorityCategoryLabel())));
 
-            tblAdminPriority->setItem(row, 5, new QTableWidgetItem(""));
-            PriorityStatus pSt = acc.getPriorityStatus();
-            if (pSt == PriorityStatus::PENDING) {
-                tblAdminPriority->setCellWidget(row, 5, createDotStatusWidget("Chờ duyệt", "#d97706"));
-            } else if (pSt == PriorityStatus::APPROVED) {
-                tblAdminPriority->setCellWidget(row, 5, createDotStatusWidget("Đã duyệt (-50%)", "#10b981"));
-            } else {
-                tblAdminPriority->setCellWidget(row, 5, createDotStatusWidget("Từ chối", "#dc2626"));
-            }
+            QTableWidgetItem *expItem = new QTableWidgetItem(
+                acc.getPriorityExpiryDate().empty() ? QString("—") : QString::fromStdString(acc.getPriorityExpiryDate())
+            );
+            expItem->setTextAlignment(Qt::AlignCenter);
+            tblAdminPriority->setItem(row, 5, expItem);
 
             tblAdminPriority->setItem(row, 6, new QTableWidgetItem(""));
+            PriorityStatus pSt = acc.getPriorityStatus();
+            if (pSt == PriorityStatus::PENDING) {
+                tblAdminPriority->setCellWidget(row, 6, createDotStatusWidget("Chờ duyệt", "#d97706"));
+            } else if (pSt == PriorityStatus::APPROVED) {
+                if (acc.isPriorityExpired()) {
+                    tblAdminPriority->setCellWidget(row, 6, createDotStatusWidget("Hết hạn", "#dc2626"));
+                } else {
+                    tblAdminPriority->setCellWidget(row, 6, createDotStatusWidget("Đã duyệt (-50%)", "#10b981"));
+                }
+            } else {
+                tblAdminPriority->setCellWidget(row, 6, createDotStatusWidget("Từ chối", "#dc2626"));
+            }
+
+            tblAdminPriority->setItem(row, 7, new QTableWidgetItem(""));
             QWidget *actCell = new QWidget();
             QHBoxLayout *actLay = new QHBoxLayout(actCell);
             actLay->setContentsMargins(4, 2, 4, 2);
@@ -6215,7 +6359,7 @@ void MainWindow::refreshAdminData() {
                 onVerifyPriorityAccount(uStr);
             });
             actLay->addWidget(btnInspect);
-            tblAdminPriority->setCellWidget(row, 6, actCell);
+            tblAdminPriority->setCellWidget(row, 7, actCell);
         }
         tblAdminPriority->blockSignals(false);
     }
@@ -7164,6 +7308,13 @@ void MainWindow::onAddAccount() {
             return;
         }
 
+        if (accMgr.isPhoneUsed(phone)) {
+            lblErr->setText("Số điện thoại này đã được đăng ký cho một tài khoản khác.");
+            lblErr->show();
+            txtPhone->setFocus();
+            return;
+        }
+
         UserRole role = UserRole::USER;
         if (isAdmin) {
             std::string roleStr = cbRole->currentData().toString().toStdString();
@@ -7336,6 +7487,12 @@ void MainWindow::onEditAccountDirect(const QString& username) {
         }
         if (!newPhone.empty() && !Account::validatePhone(newPhone, &phoneErr)) {
             lblErr->setText(QString::fromStdString(phoneErr));
+            lblErr->show();
+            txtPhone->setFocus();
+            return;
+        }
+        if (!newPhone.empty() && accMgr.isPhoneUsed(newPhone, username.toStdString())) {
+            lblErr->setText("Số điện thoại này đã được đăng ký cho một tài khoản khác.");
             lblErr->show();
             txtPhone->setFocus();
             return;
@@ -8119,6 +8276,73 @@ void MainWindow::showRegisterDialog() {
         );
     }
 
+    // 6.5. Đăng ký đối tượng ưu tiên (tùy chọn cho Hành khách)
+    QCheckBox *chkPriorityReg = new QCheckBox("Đăng ký đối tượng ưu tiên (giảm 50% khi được Admin duyệt)", regDlg.cardWidget());
+    chkPriorityReg->setStyleSheet("QCheckBox { font-size: 12.5px; font-weight: 600; color: #0c2340; }");
+
+    QFrame *priorityBox = new QFrame(regDlg.cardWidget());
+    priorityBox->setStyleSheet("QFrame { background-color: #f8fbff; border: 1px solid #d5e5f6; border-radius: 10px; }");
+    QVBoxLayout *priLay = new QVBoxLayout(priorityBox);
+    priLay->setContentsMargins(12, 10, 12, 10);
+    priLay->setSpacing(8);
+
+    QComboBox *cbPriorityCat = new QComboBox(priorityBox);
+    cbPriorityCat->setFixedHeight(36);
+    cbPriorityCat->addItem("Học sinh / Sinh viên (Giảm 50%)", static_cast<int>(PassengerCategory::STUDENT));
+    cbPriorityCat->addItem("Người cao tuổi (Giảm 50%)", static_cast<int>(PassengerCategory::ELDERLY));
+    cbPriorityCat->setStyleSheet(modernDialogComboStyle());
+    priLay->addWidget(cbPriorityCat);
+
+    QString regFrontPath;
+    QString regBackPath;
+    auto makeUploadRow = [&](const QString& btnText, QString& pathStorage) {
+        QHBoxLayout *r = new QHBoxLayout();
+        r->setSpacing(8);
+        QPushButton *btnPick = new QPushButton(btnText, priorityBox);
+        btnPick->setFixedHeight(32);
+        btnPick->setCursor(Qt::PointingHandCursor);
+        btnPick->setStyleSheet(
+            "QPushButton { background-color: #eef5fc; color: #1d6fe0; font-weight: 600; font-size: 12px; border: 1px solid #bcd3e8; border-radius: 8px; padding: 0 10px; }"
+            "QPushButton:hover { background-color: #dcebfc; }"
+        );
+        QLabel *lblFile = new QLabel("Chưa chọn ảnh", priorityBox);
+        lblFile->setStyleSheet("font-size: 12px; color: #64748b; border: none; background: transparent;");
+        lblFile->setWordWrap(false);
+        QObject::connect(btnPick, &QPushButton::clicked, [&, lblFile]() {
+            QString f = QFileDialog::getOpenFileName(&regDlg, btnText, QString(), "Ảnh (*.png *.jpg *.jpeg *.webp *.bmp)");
+            if (!f.isEmpty()) {
+                pathStorage = f;
+                lblFile->setText(QFileInfo(f).fileName());
+                lblFile->setStyleSheet("font-size: 12px; color: #047857; font-weight: 600; border: none; background: transparent;");
+            }
+        });
+        r->addWidget(btnPick);
+        r->addWidget(lblFile, 1);
+        priLay->addLayout(r);
+    };
+    makeUploadRow("Chọn ảnh mặt trước thẻ", regFrontPath);
+    makeUploadRow("Chọn ảnh mặt sau thẻ", regBackPath);
+    priorityBox->hide();
+
+    auto syncPriorityVisibility = [&]() {
+        bool targetIsUser = (!isAdmin) || (cbRole && cbRole->currentData().toString() == "USER");
+        chkPriorityReg->setVisible(targetIsUser);
+        if (!targetIsUser) {
+            chkPriorityReg->setChecked(false);
+        }
+        priorityBox->setVisible(targetIsUser && chkPriorityReg->isChecked());
+        regDlg.adjustSize();
+    };
+    QObject::connect(chkPriorityReg, &QCheckBox::toggled, [&](bool) {
+        syncPriorityVisibility();
+    });
+    if (isAdmin && cbRole) {
+        QObject::connect(cbRole, QOverload<int>::of(&QComboBox::currentIndexChanged), [&](int) {
+            syncPriorityVisibility();
+        });
+    }
+    syncPriorityVisibility();
+
     QLabel *lblErr = new QLabel(regDlg.cardWidget());
     lblErr->setAlignment(Qt::AlignCenter);
     lblErr->setWordWrap(true);
@@ -8139,6 +8363,9 @@ void MainWindow::showRegisterDialog() {
     lay->addSpacing(8);
     if (isAdmin && cbRole) lay->addWidget(cbRole);
     else if (txtRole) lay->addWidget(txtRole);
+    lay->addSpacing(6);
+    lay->addWidget(chkPriorityReg);
+    lay->addWidget(priorityBox);
     lay->addSpacing(8);
     lay->addWidget(lblErr);
     lay->addSpacing(10);
@@ -8211,14 +8438,54 @@ void MainWindow::showRegisterDialog() {
             return;
         }
 
+        if (accMgr.isPhoneUsed(phone)) {
+            lblErr->setText("Số điện thoại này đã được đăng ký cho một tài khoản khác.");
+            lblErr->show();
+            txtPhone->setFocus();
+            return;
+        }
+
         UserRole role = UserRole::USER;
         if (isAdmin && cbRole) {
             std::string roleCode = cbRole->currentData().toString().toStdString();
             role = Account::parseRole(roleCode);
         }
 
+        bool wantPriority = (role == UserRole::USER && chkPriorityReg->isChecked());
+        if (wantPriority) {
+            if (regFrontPath.isEmpty() || regBackPath.isEmpty() ||
+                !QFile::exists(regFrontPath) || !QFile::exists(regBackPath)) {
+                lblErr->setText("Vui lòng chọn đầy đủ ảnh mặt trước và ảnh mặt sau thẻ ưu tiên.");
+                lblErr->show();
+                return;
+            }
+        }
+
         bool ok = accMgr.registerAccount(u, p, role, fullName, gender, dobRaw, phone);
         if (ok) {
+            if (wantPriority) {
+                if (Account* newAcc = accMgr.findAccount(u)) {
+                    QFileInfo accInfo(QString::fromStdString(accountFile));
+                    QString docsDirPath = accInfo.absoluteDir().filePath("priority_docs");
+                    QDir().mkpath(docsDirPath);
+                    auto copyToDocs = [&](const QString& srcPath, const QString& side) -> std::string {
+                        QString ext = QFileInfo(srcPath).suffix();
+                        if (ext.isEmpty()) ext = "png";
+                        QString fileName = QString("%1_%2.%3").arg(QString::fromStdString(u), side, ext);
+                        QString destAbs = QDir(docsDirPath).filePath(fileName);
+                        if (QFileInfo(srcPath).absoluteFilePath() != QFileInfo(destAbs).absoluteFilePath()) {
+                            QFile::remove(destAbs);
+                            QFile::copy(srcPath, destAbs);
+                        }
+                        return QString("data/priority_docs/%1").arg(fileName).toStdString();
+                    };
+                    newAcc->setPriorityCategory(static_cast<PassengerCategory>(cbPriorityCat->currentData().toInt()));
+                    newAcc->setFrontImagePath(copyToDocs(regFrontPath, "front"));
+                    newAcc->setBackImagePath(copyToDocs(regBackPath, "back"));
+                    newAcc->setPriorityStatus(PriorityStatus::PENDING);
+                    newAcc->setPriorityExpiryDate("");
+                }
+            }
             FileManager::saveAccounts(accMgr, accountFile);
             FileManager::saveAccounts(accMgr, accountAltFile);
             refreshAdminData();
@@ -8226,12 +8493,15 @@ void MainWindow::showRegisterDialog() {
             QString roleDesc = (role == UserRole::STAFF) ? "Nhân viên (STAFF)" :
                                (role == UserRole::ADMIN) ? "Quản trị viên (ADMIN)" :
                                                            "Hành khách (USER)";
+            QString extraMsg = wantPriority
+                ? "<br>Hồ sơ <b>đối tượng ưu tiên</b> đã được gửi và đang chờ Admin duyệt."
+                : "";
 
             showModernAlert(&regDlg, ModernDialogTone::Success, "Đăng ký thành công!",
-                            QString("Tài khoản <b>%1</b> (%2)<br>Họ tên: <b>%3</b> | Giới tính: %4 | Ngày sinh: %5 | SĐT: %6")
+                            QString("Tài khoản <b>%1</b> (%2)<br>Họ tên: <b>%3</b> | Giới tính: %4 | Ngày sinh: %5 | SĐT: %6%7")
                                 .arg(QString::fromStdString(u), roleDesc,
                                      QString::fromStdString(fullName), QString::fromStdString(gender),
-                                     QString::fromStdString(dobRaw), QString::fromStdString(phone)));
+                                     QString::fromStdString(dobRaw), QString::fromStdString(phone), extraMsg));
 
             if (!currentAccount) {
                 txtLoginUser->setText(QString::fromStdString(u));
@@ -8248,9 +8518,9 @@ void MainWindow::showRegisterDialog() {
 }
 
 void MainWindow::showForgotPasswordDialog() {
-    ModernDialogBase dlg(this, 430);
+    ModernDialogBase dlg(this, 450);
     dlg.addHeaderBadgeAndTitle(ModernDialogTone::Info, "Khôi phục mật khẩu",
-                               "Xác minh họ tên đã đăng ký để đặt lại mật khẩu mới");
+                               "Xác minh họ tên, số điện thoại và ngày sinh để đặt lại mật khẩu");
 
     QVBoxLayout *lay = dlg.bodyLayout();
     lay->addSpacing(18);
@@ -8268,6 +8538,24 @@ void MainWindow::showForgotPasswordDialog() {
     txtFullName->addAction(createUserOutlineIcon(), QLineEdit::LeadingPosition);
     txtFullName->setStyleSheet(modernDialogInputStyle());
 
+    QHBoxLayout *verifyRow = new QHBoxLayout();
+    verifyRow->setSpacing(10);
+
+    QLineEdit *txtPhone = new QLineEdit(dlg.cardWidget());
+    txtPhone->setFixedHeight(42);
+    attachPhoneInputFilter(txtPhone);
+    txtPhone->setPlaceholderText("Số điện thoại (10 số)");
+    txtPhone->setStyleSheet(modernDialogInputStyle());
+
+    QLineEdit *txtDob = new QLineEdit(dlg.cardWidget());
+    txtDob->setFixedHeight(42);
+    attachDobAutoFormat(txtDob);
+    txtDob->setPlaceholderText("Ngày sinh (DD/MM/YYYY)");
+    txtDob->setStyleSheet(modernDialogInputStyle());
+
+    verifyRow->addWidget(txtPhone, 1);
+    verifyRow->addWidget(txtDob, 1);
+
     QLineEdit *txtNewPass = createPasswordInput(dlg.cardWidget(), "Mật khẩu mới", 42);
     QLineEdit *txtConfirmPass = createPasswordInput(dlg.cardWidget(), "Xác nhận mật khẩu mới", 42);
 
@@ -8280,6 +8568,8 @@ void MainWindow::showForgotPasswordDialog() {
     lay->addWidget(txtUser);
     lay->addSpacing(10);
     lay->addWidget(txtFullName);
+    lay->addSpacing(10);
+    lay->addLayout(verifyRow);
     lay->addSpacing(10);
     lay->addWidget(txtNewPass);
     lay->addSpacing(10);
@@ -8311,14 +8601,35 @@ void MainWindow::showForgotPasswordDialog() {
     QObject::connect(btnReset, &QPushButton::clicked, [&]() {
         std::string u = txtUser->text().trimmed().toStdString();
         QString fullNameInput = txtFullName->text().trimmed();
+        std::string phoneInput = txtPhone->text().trimmed().toStdString();
+        std::string dobInput = txtDob->text().trimmed().toStdString();
         std::string newPass = txtNewPass->text().toStdString();
         std::string confPass = txtConfirmPass->text().toStdString();
 
-        if (u.empty() || fullNameInput.isEmpty() || newPass.empty() || confPass.empty()) {
+        if (u.empty() || fullNameInput.isEmpty() || phoneInput.empty() || dobInput.empty() || newPass.empty() || confPass.empty()) {
             lblErr->setText("Vui lòng điền đầy đủ tất cả các trường.");
             lblErr->show();
             return;
         }
+
+        std::string phoneErr;
+        if (!Account::validatePhone(phoneInput, &phoneErr)) {
+            lblErr->setText(QString::fromStdString(phoneErr));
+            lblErr->show();
+            txtPhone->setFocus();
+            return;
+        }
+
+        std::string dobErr;
+        if (!Account::validateBirthDate(dobInput, &dobErr)) {
+            lblErr->setText(QString::fromStdString(dobErr));
+            lblErr->show();
+            txtDob->setFocus();
+            return;
+        }
+        std::string normalizedDob;
+        Account::isValidBirthDate(dobInput, &normalizedDob);
+        if (normalizedDob.empty()) normalizedDob = dobInput;
 
         if (newPass != confPass) {
             lblErr->setText("Mật khẩu xác nhận không khớp với mật khẩu mới.");
@@ -8334,8 +8645,15 @@ void MainWindow::showForgotPasswordDialog() {
         }
 
         QString storedName = QString::fromStdString(acc->getFullName()).trimmed();
-        if (storedName.compare(fullNameInput, Qt::CaseInsensitive) != 0) {
-            lblErr->setText("Họ và tên không khớp với thông tin tài khoản đã đăng ký.");
+        std::string storedPhone = QString::fromStdString(acc->getPhone()).trimmed().toStdString();
+        std::string storedDob;
+        Account::isValidBirthDate(acc->getBirthDate(), &storedDob);
+        if (storedDob.empty()) storedDob = acc->getBirthDate();
+
+        if (storedName.compare(fullNameInput, Qt::CaseInsensitive) != 0 ||
+            storedPhone != phoneInput ||
+            (!storedDob.empty() && storedDob != normalizedDob)) {
+            lblErr->setText("Thông tin xác minh (họ tên, số điện thoại hoặc ngày sinh) không khớp với tài khoản đã đăng ký.");
             lblErr->show();
             return;
         }
@@ -8381,11 +8699,19 @@ void MainWindow::updatePriorityButtonState() {
     btnPriority->show();
     PriorityStatus st = currentAccount->getPriorityStatus();
     if (st == PriorityStatus::APPROVED) {
-        btnPriority->setText("Ưu tiên: Đã duyệt (-50%)");
-        btnPriority->setStyleSheet(
-            "QPushButton { background-color: #ecfdf5; color: #047857; font-weight: 600; font-size: 13px; min-height: 32px; padding: 0 15px; border-radius: 16px; border: 1px solid #a7f3d0; }"
-            "QPushButton:hover { background-color: #d1fae5; }"
-        );
+        if (currentAccount->isPriorityExpired()) {
+            btnPriority->setText("Ưu tiên: Hết hạn");
+            btnPriority->setStyleSheet(
+                "QPushButton { background-color: #fef2f2; color: #b91c1c; font-weight: 600; font-size: 13px; min-height: 32px; padding: 0 15px; border-radius: 16px; border: 1px solid #fecaca; }"
+                "QPushButton:hover { background-color: #fee2e2; }"
+            );
+        } else {
+            btnPriority->setText("Ưu tiên: Đã duyệt (-50%)");
+            btnPriority->setStyleSheet(
+                "QPushButton { background-color: #ecfdf5; color: #047857; font-weight: 600; font-size: 13px; min-height: 32px; padding: 0 15px; border-radius: 16px; border: 1px solid #a7f3d0; }"
+                "QPushButton:hover { background-color: #d1fae5; }"
+            );
+        }
     } else if (st == PriorityStatus::PENDING) {
         btnPriority->setText("Ưu tiên: Chờ duyệt");
         btnPriority->setStyleSheet(
@@ -8399,7 +8725,7 @@ void MainWindow::updatePriorityButtonState() {
             "QPushButton:hover { background-color: #fee2e2; }"
         );
     } else {
-        btnPriority->setText("Đối tượng ưu tiên");
+        btnPriority->setText("Đăng ký đối tượng ưu tiên");
         btnPriority->setStyleSheet(
             "QPushButton { background-color: transparent; color: #0c2340; font-weight: 500; font-size: 13px; min-height: 32px; padding: 0 15px; border-radius: 16px; border: 1px solid #bcd3e8; }"
             "QPushButton:hover { background-color: #e6f1fd; border-color: #bcd3e8; color: #0c2340; }"
@@ -8424,11 +8750,15 @@ void MainWindow::onOpenPriorityDialog() {
     lblTitle->setStyleSheet("font-size: 19px; font-weight: 700; color: #0c2340;");
     root->addWidget(lblTitle);
 
+    QString expText = currentAccount->getPriorityExpiryDate().empty()
+        ? QString()
+        : QString("  ·  Ngày hết hạn: %1").arg(QString::fromStdString(currentAccount->getPriorityExpiryDate()));
     QLabel *lblSub = new QLabel(
         QString("Tải lên ảnh 2 mặt thẻ (Học sinh/Sinh viên hoặc CCCD người cao tuổi) để Admin xác minh. "
-                "Sau khi được duyệt, bạn sẽ được giảm 50% khi đặt vé.\nTrạng thái hiện tại: %1 (%2)")
+                "Sau khi được duyệt, bạn sẽ được giảm 50% khi đặt vé.\nTrạng thái hiện tại: %1 (%2)%3")
             .arg(QString::fromStdString(currentAccount->getPriorityStatusLabel()),
-                 QString::fromStdString(currentAccount->getPriorityCategoryLabel())),
+                 QString::fromStdString(currentAccount->getPriorityCategoryLabel()),
+                 expText),
         &dlg);
     lblSub->setWordWrap(true);
     lblSub->setStyleSheet("font-size: 13px; color: #46607c;");
@@ -8572,6 +8902,7 @@ void MainWindow::onOpenPriorityDialog() {
         currentAccount->setFrontImagePath(savedFront);
         currentAccount->setBackImagePath(savedBack);
         currentAccount->setPriorityStatus(PriorityStatus::PENDING);
+        currentAccount->setPriorityExpiryDate("");
 
         FileManager::saveAccounts(accMgr, accountFile);
         FileManager::saveAccounts(accMgr, accountAltFile);
@@ -8594,7 +8925,7 @@ void MainWindow::onVerifyPriorityAccount(const QString& username) {
     QDialog dlg(this);
     dlg.setWindowTitle(QString("Xác minh Đối tượng ưu tiên - %1").arg(username));
     dlg.setModal(true);
-    dlg.resize(660, 540);
+    dlg.resize(660, 580);
     dlg.setStyleSheet("QDialog { background-color: #f8fbff; }");
 
     QVBoxLayout *root = new QVBoxLayout(&dlg);
@@ -8605,12 +8936,16 @@ void MainWindow::onVerifyPriorityAccount(const QString& username) {
     lblTitle->setStyleSheet("font-size: 18px; font-weight: 700; color: #0c2340;");
     root->addWidget(lblTitle);
 
+    QString curExpText = target->getPriorityExpiryDate().empty()
+        ? QString("Chưa thiết lập")
+        : QString::fromStdString(target->getPriorityExpiryDate());
     QLabel *lblMeta = new QLabel(
-        QString("Tài khoản: %1  ·  SĐT: %2  ·  Đối tượng: %3  ·  Trạng thái: %4")
+        QString("Tài khoản: %1  ·  SĐT: %2  ·  Đối tượng: %3  ·  Trạng thái: %4  ·  Hết hạn: %5")
             .arg(username,
                  QString::fromStdString(target->getPhone()),
                  QString::fromStdString(target->getPriorityCategoryLabel()),
-                 QString::fromStdString(target->getPriorityStatusLabel())),
+                 QString::fromStdString(target->getPriorityStatusLabel()),
+                 curExpText),
         &dlg);
     lblMeta->setWordWrap(true);
     lblMeta->setStyleSheet("font-size: 13px; color: #46607c;");
@@ -8651,6 +8986,26 @@ void MainWindow::onVerifyPriorityAccount(const QString& username) {
     addViewer("Ảnh mặt sau", target->getBackImagePath());
     root->addLayout(imgRow, 1);
 
+    QHBoxLayout *expRow = new QHBoxLayout();
+    expRow->setSpacing(10);
+    QLabel *lblExp = new QLabel("Ngày hết hạn áp dụng ưu tiên:", &dlg);
+    lblExp->setStyleSheet("font-size: 13.5px; font-weight: 600; color: #0c2340;");
+    QDateEdit *dtPriorityExpiry = new QDateEdit(&dlg);
+    dtPriorityExpiry->setDisplayFormat("dd/MM/yyyy");
+    dtPriorityExpiry->setCalendarPopup(true);
+    dtPriorityExpiry->setMinimumDate(QDate::currentDate());
+    dtPriorityExpiry->setMinimumHeight(34);
+    dtPriorityExpiry->setMinimumWidth(160);
+    QDate initExp = QDate::fromString(QString::fromStdString(target->getPriorityExpiryDate()), "dd/MM/yyyy");
+    if (!initExp.isValid() || initExp < QDate::currentDate()) {
+        initExp = QDate::currentDate().addYears(1);
+    }
+    dtPriorityExpiry->setDate(initExp);
+    expRow->addWidget(lblExp);
+    expRow->addWidget(dtPriorityExpiry);
+    expRow->addStretch();
+    root->addLayout(expRow);
+
     QHBoxLayout *btnRow = new QHBoxLayout();
     btnRow->addStretch();
 
@@ -8685,16 +9040,19 @@ void MainWindow::onVerifyPriorityAccount(const QString& username) {
 
     connect(btnClose, &QPushButton::clicked, &dlg, &QDialog::reject);
     connect(btnApprove, &QPushButton::clicked, [&]() {
+        QString expiryStr = dtPriorityExpiry->date().toString("dd/MM/yyyy");
         target->setPriorityStatus(PriorityStatus::APPROVED);
+        target->setPriorityExpiryDate(expiryStr.toStdString());
         FileManager::saveAccounts(accMgr, accountFile);
         FileManager::saveAccounts(accMgr, accountAltFile);
         refreshAdminData();
         showModernAlert(&dlg, ModernDialogTone::Success, "Đã duyệt ưu tiên",
-                        QString("Tài khoản %1 đã được duyệt giảm giá 50%.").arg(username));
+                        QString("Tài khoản %1 đã được duyệt giảm giá 50% đến hết ngày %2.").arg(username, expiryStr));
         dlg.accept();
     });
     connect(btnReject, &QPushButton::clicked, [&]() {
         target->setPriorityStatus(PriorityStatus::REJECTED);
+        target->setPriorityExpiryDate("");
         FileManager::saveAccounts(accMgr, accountFile);
         FileManager::saveAccounts(accMgr, accountAltFile);
         refreshAdminData();

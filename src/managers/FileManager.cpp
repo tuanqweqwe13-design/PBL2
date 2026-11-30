@@ -379,6 +379,7 @@ void FileManager::loadAccounts(AccountManager& accMgr, const std::string& filena
             PriorityStatus pStatus = PriorityStatus::NONE;
             std::string frontImg = (tokens.size() > 9) ? tokens[9] : "";
             std::string backImg = (tokens.size() > 10) ? tokens[10] : "";
+            std::string priorityExp = (tokens.size() > 11) ? tokens[11] : "";
 
             if (tokens.size() > 7 && !tokens[7].empty()) {
                 try {
@@ -395,7 +396,7 @@ void FileManager::loadAccounts(AccountManager& accMgr, const std::string& filena
             }
 
             accMgr.addAccount(Account(username, password, role, fullName, gender, birthDate, phone,
-                                      pCat, pStatus, frontImg, backImg));
+                                      pCat, pStatus, frontImg, backImg, priorityExp));
         }
     }
     file.close();
@@ -417,7 +418,8 @@ void FileManager::saveAccounts(const AccountManager& accMgr, const std::string& 
              << static_cast<int>(list[i].getPriorityCategory()) << "|"
              << static_cast<int>(list[i].getPriorityStatus()) << "|"
              << list[i].getFrontImagePath() << "|"
-             << list[i].getBackImagePath() << "\n";
+             << list[i].getBackImagePath() << "|"
+             << list[i].getPriorityExpiryDate() << "\n";
     }
     file.close();
 }
