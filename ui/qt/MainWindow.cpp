@@ -1847,308 +1847,6 @@ static void applyFadeInAnimation(QWidget *target, int durationMs, qreal startOpa
     anim->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
-static void applyTableFontSize(QTableWidget *tbl, int px) {
-    if (!tbl) return;
-    px = qBound(10, px, 24);
-    tbl->setProperty("zoomFontPx", px);
-    int rowH = qMax(42, px + 28);
-    tbl->verticalHeader()->setDefaultSectionSize(rowH);
-    tbl->verticalHeader()->setMinimumSectionSize(rowH);
-    tbl->setStyleSheet(QString(
-        "QTableWidget {"
-        "  background-color: #ffffff;"
-        "  border: 1px solid #bcd3e8;"
-        "  border-radius: 16px;"
-        "  padding: 6px;"
-        "  font-size: %1px;"
-        "  color: #0c2340;"
-        "  outline: none;"
-        "  selection-background-color: #eef8fe;"
-        "  selection-color: #0c2340;"
-        "}"
-        "QHeaderView { background-color: transparent; border: none; }"
-        "QTableCornerButton::section { background-color: transparent; border: none; }"
-        "QHeaderView::section {"
-        "  background-color: #ffffff;"
-        "  color: #46607c;"
-        "  font-weight: 700;"
-        "  font-size: %2px;"
-        "  border: none;"
-        "  border-bottom: 1px solid #bcd3e8;"
-        "  padding: 9px 10px;"
-        "}"
-        "QTableWidget::item {"
-        "  padding: 0 10px;"
-        "  border-bottom: 1px solid #e6f1fd;"
-        "}"
-        "QTableWidget::item:hover {"
-        "  background-color: #eef8fe;"
-        "}"
-        "QScrollBar:vertical { border: none; background: transparent; width: 8px; margin: 4px 2px; }"
-        "QScrollBar::handle:vertical { background: #cfe4f7; border-radius: 4px; min-height: 28px; }"
-        "QScrollBar::handle:vertical:hover { background: #7dd3fc; }"
-        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; border: none; background: none; }"
-        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }"
-        "QScrollBar:horizontal { border: none; background: transparent; height: 8px; margin: 2px 4px; }"
-        "QScrollBar::handle:horizontal { background: #cfe4f7; border-radius: 4px; min-width: 28px; }"
-        "QScrollBar::handle:horizontal:hover { background: #7dd3fc; }"
-        "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; border: none; background: none; }"
-        "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: none; }"
-    ).arg(px).arg(qMax(10, px - 2)));
-}
-
-class TableZoomFilter : public QObject {
-public:
-    explicit TableZoomFilter(QTableWidget *table) : QObject(table), tbl(table) {
-        if (tbl) {
-            tbl->setProperty("zoomFontPx", 13);
-            tbl->viewport()->installEventFilter(this);
-        }
-    }
-
-protected:
-    bool eventFilter(QObject *obj, QEvent *event) override {
-        if (tbl && obj == tbl->viewport() && event->type() == QEvent::Wheel) {
-            QWheelEvent *we = static_cast<QWheelEvent*>(event);
-            if (we->modifiers() & Qt::ControlModifier) {
-                int cur = tbl->property("zoomFontPx").toInt();
-                if (cur <= 0) cur = 13;
-                int delta = (we->angleDelta().y() > 0) ? 1 : -1;
-                applyTableFontSize(tbl, cur + delta);
-                return true;
-            }
-        }
-        return QObject::eventFilter(obj, event);
-    }
-
-private:
-    QTableWidget *tbl;
-};
-
-static void installTableZoom(QTableWidget *tbl) {
-    if (!tbl) return;
-    new TableZoomFilter(tbl);
-    if (tbl->toolTip().isEmpty()) {
-        tbl->setToolTip("Mẹo: Giữ Ctrl + Lăn chuột để phóng to/thu nhỏ chữ trong bảng, hoặc bấm 'Phóng to bảng'");
-    }
-}
-
-static QPushButton* createExpandTableButton(QWidget *parent = nullptr) {
-    QPushButton *btn = new QPushButton("Phóng to bảng", parent);
-    btn->setCursor(Qt::PointingHandCursor);
-    btn->setToolTip("Mở bảng ở cửa sổ lớn (có thể phóng to toàn màn hình và chỉnh cỡ chữ)");
-    btn->setStyleSheet(
-        "QPushButton {"
-        "  background-color: #ffffff;"
-        "  color: #334155;"
-        "  border: 1px solid #cbd5e1;"
-        "  border-radius: 8px;"
-        "  font-size: 12px;"
-        "  font-weight: 600;"
-        "  padding: 5px 12px;"
-        "}"
-        "QPushButton:hover { background-color: #f0f9ff; color: #0284c7; border-color: #bae6fd; }"
-    );
-    return btn;
-}
-
-static void showExpandedTableDialog(QWidget *parent, QTableWidget *sourceTable, const QString &title) {
-    if (!sourceTable) return;
-
-    QDialog dlg(parent);
-    dlg.setWindowTitle(title + " - Chế độ xem phóng to");
-    dlg.setWindowFlags(Qt::Window | Qt::WindowMinimizeButtonHint | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
-    dlg.resize(1180, 720);
-    dlg.setStyleSheet("QDialog { background-color: #eaf4fd; }");
-
-    QVBoxLayout *mainLay = new QVBoxLayout(&dlg);
-    mainLay->setContentsMargins(24, 20, 24, 20);
-    mainLay->setSpacing(16);
-
-    // Thanh công cụ trên cùng
-    QHBoxLayout *topBar = new QHBoxLayout();
-    topBar->setSpacing(10);
-
-    QLabel *lblTitle = new QLabel(title, &dlg);
-    lblTitle->setStyleSheet("font-size: 16px; font-weight: 700; color: #0e3a67;");
-    topBar->addWidget(lblTitle);
-    topBar->addStretch(1);
-
-    QLineEdit *txtFilter = new QLineEdit(&dlg);
-    txtFilter->setPlaceholderText("Lọc nhanh trong bảng...");
-    txtFilter->addAction(createSearchOutlineIcon(), QLineEdit::LeadingPosition);
-    txtFilter->setFixedWidth(250);
-    txtFilter->setStyleSheet("QLineEdit { height: 32px; padding: 0 10px 0 4px; border: 1px solid #cfe4f7; border-radius: 8px; background: #ffffff; font-size: 13px; } QLineEdit:focus { border-color: #0ea5e9; }");
-    topBar->addWidget(txtFilter);
-
-    QString zoomBtnStyle =
-        "QPushButton { background-color: #ffffff; color: #334155; border: 1px solid #cfe4f7; border-radius: 8px; font-weight: 600; font-size: 12px; padding: 5px 11px; }"
-        "QPushButton:hover { background-color: #f0f9ff; border-color: #7dd3fc; }";
-
-    QPushButton *btnZoomOut = new QPushButton("A-", &dlg);
-    btnZoomOut->setCursor(Qt::PointingHandCursor);
-    btnZoomOut->setStyleSheet(zoomBtnStyle);
-
-    QPushButton *btnZoomReset = new QPushButton("100%", &dlg);
-    btnZoomReset->setCursor(Qt::PointingHandCursor);
-    btnZoomReset->setStyleSheet(zoomBtnStyle);
-
-    QPushButton *btnZoomIn = new QPushButton("A+", &dlg);
-    btnZoomIn->setCursor(Qt::PointingHandCursor);
-    btnZoomIn->setStyleSheet(zoomBtnStyle);
-
-    QPushButton *btnMaximize = new QPushButton("Toàn màn hình", &dlg);
-    btnMaximize->setCursor(Qt::PointingHandCursor);
-    btnMaximize->setStyleSheet(
-        "QPushButton { background-color: #0ea5e9; color: #ffffff; border: none; border-radius: 8px; font-weight: 600; font-size: 12px; padding: 6px 14px; }"
-        "QPushButton:hover { background-color: #0284c7; }"
-    );
-
-    QPushButton *btnClose = new QPushButton("Đóng", &dlg);
-    btnClose->setCursor(Qt::PointingHandCursor);
-    btnClose->setStyleSheet(zoomBtnStyle);
-
-    topBar->addWidget(btnZoomOut);
-    topBar->addWidget(btnZoomReset);
-    topBar->addWidget(btnZoomIn);
-    topBar->addWidget(btnMaximize);
-    topBar->addWidget(btnClose);
-    mainLay->addLayout(topBar);
-
-    QTableWidget *zoomTbl = new QTableWidget(&dlg);
-    applyCleanTableStyle(zoomTbl, 42);
-
-    // Xác định danh sách cột cần hiển thị (bỏ qua cột "Thao tác" dạng nút bấm)
-    QVector<int> colMap;
-    QStringList headers;
-    for (int c = 0; c < sourceTable->columnCount(); c++) {
-        if (sourceTable->isColumnHidden(c)) continue;
-        QTableWidgetItem *hdr = sourceTable->horizontalHeaderItem(c);
-        QString hText = hdr ? hdr->text() : QString("Cột %1").arg(c + 1);
-        if (hText == "Thao tác") continue;
-        colMap.append(c);
-        headers.append(hText);
-    }
-
-    zoomTbl->setColumnCount(colMap.size());
-    zoomTbl->setHorizontalHeaderLabels(headers);
-    for (int dc = 0; dc < colMap.size(); dc++) {
-        int sc = colMap[dc];
-        if (QTableWidgetItem *srcHdr = sourceTable->horizontalHeaderItem(sc)) {
-            if (QTableWidgetItem *dstHdr = zoomTbl->horizontalHeaderItem(dc)) {
-                dstHdr->setTextAlignment(static_cast<Qt::Alignment>(srcHdr->textAlignment()));
-            }
-        }
-        QAbstractItemDelegate *colDel = sourceTable->itemDelegateForColumn(sc);
-        if (dynamic_cast<RankMedalDelegate*>(colDel)) {
-            zoomTbl->setItemDelegateForColumn(dc, new RankMedalDelegate(zoomTbl));
-        } else if (dynamic_cast<MetricBarDelegate*>(colDel)) {
-            zoomTbl->setItemDelegateForColumn(dc, new MetricBarDelegate(zoomTbl));
-        }
-    }
-
-    int destRow = 0;
-    for (int r = 0; r < sourceTable->rowCount(); r++) {
-        if (sourceTable->isRowHidden(r)) continue;
-        zoomTbl->insertRow(destRow);
-        for (int dc = 0; dc < colMap.size(); dc++) {
-            int sc = colMap[dc];
-            QTableWidgetItem *srcItem = sourceTable->item(r, sc);
-            QTableWidgetItem *newItem = nullptr;
-            if (srcItem && (!srcItem->text().isEmpty() || srcItem->data(Qt::UserRole).isValid())) {
-                newItem = new QTableWidgetItem(srcItem->text());
-                newItem->setTextAlignment(static_cast<Qt::Alignment>(srcItem->textAlignment()));
-                newItem->setFont(srcItem->font());
-                newItem->setForeground(srcItem->foreground());
-                if (srcItem->data(Qt::UserRole).isValid()) {
-                    newItem->setData(Qt::UserRole, srcItem->data(Qt::UserRole));
-                }
-                if (srcItem->data(Qt::UserRole + 1).isValid()) {
-                    newItem->setData(Qt::UserRole + 1, srcItem->data(Qt::UserRole + 1));
-                }
-            } else if (QWidget *cw = sourceTable->cellWidget(r, sc)) {
-                QList<QLabel*> lbls = cw->findChildren<QLabel*>();
-                QStringList parts;
-                for (QLabel *l : lbls) {
-                    if (!l->text().trimmed().isEmpty()) parts << l->text().trimmed();
-                }
-                newItem = new QTableWidgetItem(parts.join(" → "));
-                newItem->setTextAlignment(parts.size() > 1 ? (Qt::AlignLeft | Qt::AlignVCenter) : Qt::AlignCenter);
-                QFont f = newItem->font();
-                f.setWeight(QFont::DemiBold);
-                newItem->setFont(f);
-            } else {
-                newItem = new QTableWidgetItem("");
-            }
-            zoomTbl->setItem(destRow, dc, newItem);
-        }
-        destRow++;
-    }
-
-    applyTableFontSize(zoomTbl, 15);
-    installTableZoom(zoomTbl);
-    zoomTbl->horizontalHeader()->setStretchLastSection(false);
-    for (int dc = 0; dc < colMap.size(); dc++) {
-        int sc = colMap[dc];
-        QHeaderView::ResizeMode mode = sourceTable->horizontalHeader()->sectionResizeMode(sc);
-        if (mode == QHeaderView::Stretch) {
-            zoomTbl->horizontalHeader()->setSectionResizeMode(dc, QHeaderView::Stretch);
-        } else {
-            zoomTbl->horizontalHeader()->setSectionResizeMode(dc, QHeaderView::Interactive);
-            int w = qMax(76, sourceTable->columnWidth(sc) + 16);
-            if (dynamic_cast<MetricBarDelegate*>(sourceTable->itemDelegateForColumn(sc))) {
-                w = qMax(w, 200);
-            }
-            zoomTbl->setColumnWidth(dc, w);
-        }
-    }
-
-    mainLay->addWidget(zoomTbl, 1);
-
-    QLabel *lblHint = new QLabel(QString("Hiển thị %1 dòng | Mẹo: Kéo viền cột để chỉnh độ rộng, hoặc giữ Ctrl + Lăn chuột để phóng to/thu nhỏ cỡ chữ.").arg(destRow), &dlg);
-    lblHint->setStyleSheet("color: #64748b; font-size: 12px;");
-    mainLay->addWidget(lblHint);
-
-    QObject::connect(txtFilter, &QLineEdit::textChanged, [zoomTbl](const QString& q) {
-        QString query = q.trimmed().toLower();
-        for (int r = 0; r < zoomTbl->rowCount(); r++) {
-            bool match = query.isEmpty();
-            if (!match) {
-                for (int c = 0; c < zoomTbl->columnCount(); c++) {
-                    QTableWidgetItem *it = zoomTbl->item(r, c);
-                    if (it && it->text().toLower().contains(query)) {
-                        match = true;
-                        break;
-                    }
-                }
-            }
-            zoomTbl->setRowHidden(r, !match);
-        }
-    });
-
-    QObject::connect(btnZoomOut, &QPushButton::clicked, [zoomTbl]() {
-        applyTableFontSize(zoomTbl, zoomTbl->property("zoomFontPx").toInt() - 2);
-    });
-    QObject::connect(btnZoomReset, &QPushButton::clicked, [zoomTbl]() {
-        applyTableFontSize(zoomTbl, 15);
-    });
-    QObject::connect(btnZoomIn, &QPushButton::clicked, [zoomTbl]() {
-        applyTableFontSize(zoomTbl, zoomTbl->property("zoomFontPx").toInt() + 2);
-    });
-    QObject::connect(btnMaximize, &QPushButton::clicked, [&dlg, btnMaximize]() {
-        if (dlg.isMaximized()) {
-            dlg.showNormal();
-            btnMaximize->setText("⛶ Toàn màn hình");
-        } else {
-            dlg.showMaximized();
-            btnMaximize->setText("🗗 Thu nhỏ cửa sổ");
-        }
-    });
-    QObject::connect(btnClose, &QPushButton::clicked, &dlg, &QDialog::accept);
-
-    dlg.exec();
-}
-
 class ModernDialogBase : public QDialog {
 public:
     explicit ModernDialogBase(QWidget *parent = nullptr, int cardWidth = 420)
@@ -3418,7 +3116,6 @@ QWidget* MainWindow::createCityBusTab() {
     routeLayout->setSpacing(18);
 
     tblCityRoutes = new QTableWidget(leftCol);
-    installTableZoom(tblCityRoutes);
     applyCleanTableStyle(tblCityRoutes, 58);
     applyCardElevation(tblCityRoutes, 20, 4, 14);
     tblCityRoutes->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -5225,7 +4922,6 @@ QWidget* MainWindow::createLookupCancelTab() {
 
     tblLookupTickets = new QTableWidget(leftPane);
     tblLookupTickets->setMinimumHeight(420);
-    installTableZoom(tblLookupTickets);
     applyCleanTableStyle(tblLookupTickets, 54);
     applyCardElevation(tblLookupTickets, 20, 4, 14);
     tblLookupTickets->setColumnCount(8);
@@ -5271,12 +4967,6 @@ QWidget* MainWindow::createLookupCancelTab() {
     lblLookupFooter->setStyleSheet("color: #46607c; font-size: 12.5px; font-weight: 500;");
     lookupFooter->addWidget(lblLookupFooter);
     lookupFooter->addStretch();
-
-    QPushButton *btnExpandLookup = createExpandTableButton(leftPane);
-    connect(btnExpandLookup, &QPushButton::clicked, [this]() {
-        showExpandedTableDialog(this, tblLookupTickets, "Danh sách vé xe tra cứu");
-    });
-    lookupFooter->addWidget(btnExpandLookup);
     leftLay->addLayout(lookupFooter);
 
     mainLayout->addWidget(leftPane, 1);
@@ -5811,7 +5501,6 @@ QWidget* MainWindow::createAdminManageTab() {
     QVBoxLayout *rLay = new QVBoxLayout(pageR);
     rLay->setContentsMargins(0, 0, 0, 0);
     tblAdminRoutes = new QTableWidget();
-    installTableZoom(tblAdminRoutes);
     applyCleanTableStyle(tblAdminRoutes, 44);
     applyCardElevation(tblAdminRoutes, 20, 4, 14);
     tblAdminRoutes->setColumnCount(9);
@@ -5834,7 +5523,6 @@ QWidget* MainWindow::createAdminManageTab() {
     QVBoxLayout *bLay = new QVBoxLayout(pageB);
     bLay->setContentsMargins(0, 0, 0, 0);
     tblAdminBuses = new QTableWidget();
-    installTableZoom(tblAdminBuses);
     applyCleanTableStyle(tblAdminBuses, 44);
     applyCardElevation(tblAdminBuses, 20, 4, 14);
     tblAdminBuses->setColumnCount(7);
@@ -5855,7 +5543,6 @@ QWidget* MainWindow::createAdminManageTab() {
     QVBoxLayout *dLay = new QVBoxLayout(pageD);
     dLay->setContentsMargins(0, 0, 0, 0);
     tblAdminDrivers = new QTableWidget();
-    installTableZoom(tblAdminDrivers);
     applyCleanTableStyle(tblAdminDrivers, 44);
     applyCardElevation(tblAdminDrivers, 20, 4, 14);
     tblAdminDrivers->setColumnCount(5);
@@ -5874,7 +5561,6 @@ QWidget* MainWindow::createAdminManageTab() {
     QVBoxLayout *aLay = new QVBoxLayout(pageA);
     aLay->setContentsMargins(0, 0, 0, 0);
     tblAdminAccounts = new QTableWidget();
-    installTableZoom(tblAdminAccounts);
     applyCleanTableStyle(tblAdminAccounts, 44);
     applyCardElevation(tblAdminAccounts, 20, 4, 14);
     tblAdminAccounts->setColumnCount(9);
@@ -5897,7 +5583,6 @@ QWidget* MainWindow::createAdminManageTab() {
     QVBoxLayout *pLay = new QVBoxLayout(pageP);
     pLay->setContentsMargins(0, 0, 0, 0);
     tblAdminPriority = new QTableWidget();
-    installTableZoom(tblAdminPriority);
     applyCleanTableStyle(tblAdminPriority, 44);
     applyCardElevation(tblAdminPriority, 20, 4, 14);
     tblAdminPriority->setColumnCount(8);
@@ -5922,18 +5607,6 @@ QWidget* MainWindow::createAdminManageTab() {
     lblAdminFooter->setStyleSheet("color: #46607c; font-size: 12.5px; font-weight: 500;");
     footerLay->addWidget(lblAdminFooter);
     footerLay->addStretch();
-
-    QPushButton *btnExpandAdmin = createExpandTableButton(pageContent);
-    connect(btnExpandAdmin, &QPushButton::clicked, [this]() {
-        QTableWidget *activeTbl = tblAdminRoutes;
-        QString title = "Danh sách tuyến xe";
-        if (currentAdminTab == 1) { activeTbl = tblAdminBuses; title = "Danh sách xe bus"; }
-        else if (currentAdminTab == 2) { activeTbl = tblAdminDrivers; title = "Danh sách tài xế"; }
-        else if (currentAdminTab == 3) { activeTbl = tblAdminAccounts; title = "Danh sách tài khoản"; }
-        else if (currentAdminTab == 4) { activeTbl = tblAdminPriority; title = "Xác minh đối tượng ưu tiên"; }
-        showExpandedTableDialog(this, activeTbl, title);
-    });
-    footerLay->addWidget(btnExpandAdmin);
 
     layout->addLayout(footerLay);
 
@@ -7851,8 +7524,7 @@ QWidget* MainWindow::createAdminStatsTab() {
     segRow->addStretch(1);
     layout->addLayout(segRow);
 
-    auto makeSubPageWidget = [this](QTableWidget *table, const QString &infoText, const QString &expandTitle) -> QWidget* {
-        installTableZoom(table);
+    auto makeSubPageWidget = [](QTableWidget *table, const QString &infoText, const QString & = QString()) -> QWidget* {
         applyCardElevation(table, 20, 4, 14);
         table->setMinimumHeight(390);
         QWidget *w = new QWidget();
@@ -7868,12 +7540,6 @@ QWidget* MainWindow::createAdminStatsTab() {
         lblInfo->setStyleSheet("color: #46607c; font-size: 12.5px; font-weight: 500;");
         footer->addWidget(lblInfo);
         footer->addStretch();
-
-        QPushButton *btnExpand = createExpandTableButton(w);
-        QObject::connect(btnExpand, &QPushButton::clicked, [this, table, expandTitle]() {
-            showExpandedTableDialog(this, table, expandTitle);
-        });
-        footer->addWidget(btnExpand);
 
         l->addLayout(footer);
         return w;
