@@ -497,10 +497,9 @@ static QString formatDistanceVN(double km) {
 
 static void applyMonoCodeStyle(QTableWidgetItem *item) {
     if (!item) return;
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono.setPointSize(10);
-    mono.setWeight(QFont::DemiBold);
-    item->setFont(mono);
+    QFont f = item->font();
+    f.setWeight(QFont::DemiBold);
+    item->setFont(f);
     item->setForeground(QColor("#0f172a"));
 }
 
