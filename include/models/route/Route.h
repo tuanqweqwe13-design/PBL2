@@ -2,6 +2,7 @@
 #define ROUTE_H
 
 #include <string>
+#include <vector>
 #include <iostream>
 #include "../bus/Bus.h"
 
@@ -16,6 +17,8 @@ private:
     BusType routeType;
     std::string departureTime;
     std::string arrivalTime;
+    std::vector<std::string> outboundStops;
+    std::vector<std::string> returnStops;
 
 public:
     Route();
@@ -52,6 +55,12 @@ public:
 
     std::string getArrivalTime() const;
     void setArrivalTime(const std::string& arrTime);
+
+    const std::vector<std::string>& getOutboundStops() const;
+    void setOutboundStops(const std::vector<std::string>& stops);
+
+    const std::vector<std::string>& getReturnStops() const;
+    void setReturnStops(const std::vector<std::string>& stops);
 
     // Thuộc tính tiện ích
     std::string getStartTime() const { return getDepartureTime(); }

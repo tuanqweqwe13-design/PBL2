@@ -3,5 +3,9 @@
         <file>assets/login_bg.png</file>
         <file>assets/chevron_down.png</file>
         <file>assets/chevron_down@2x.png</file>
+        <file>assets/fonts/BeVietnamPro-Regular.ttf</file>
+        <file>assets/fonts/BeVietnamPro-Medium.ttf</file>
+        <file>assets/fonts/BeVietnamPro-SemiBold.ttf</file>
+        <file>assets/fonts/BeVietnamPro-Bold.ttf</file>
     </qresource>
 </RCC>

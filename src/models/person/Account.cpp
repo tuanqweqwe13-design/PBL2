@@ -5,13 +5,20 @@
 
 Account::Account()
     : username(""), password(""), role(UserRole::USER), fullName(""),
-      gender(""), birthDate(""), phone("") {}
+      gender(""), birthDate(""), phone(""),
+      priorityCategory(PassengerCategory::NORMAL),
+      priorityStatus(PriorityStatus::NONE),
+      frontImagePath(""), backImagePath("") {}
 
 Account::Account(const std::string& username, const std::string& password, UserRole role,
                  const std::string& fullName, const std::string& gender,
-                 const std::string& birthDate, const std::string& phone)
+                 const std::string& birthDate, const std::string& phone,
+                 PassengerCategory priorityCategory, PriorityStatus priorityStatus,
+                 const std::string& frontImagePath, const std::string& backImagePath)
     : username(username), password(password), role(role), fullName(fullName),
-      gender(gender), birthDate(birthDate), phone(phone) {}
+      gender(gender), birthDate(birthDate), phone(phone),
+      priorityCategory(priorityCategory), priorityStatus(priorityStatus),
+      frontImagePath(frontImagePath), backImagePath(backImagePath) {}
 
 Account::~Account() {}
 
@@ -110,6 +117,79 @@ std::string Account::getPhone() const {
 
 void Account::setPhone(const std::string& p) {
     this->phone = p;
+}
+
+PassengerCategory Account::getPriorityCategory() const {
+    return priorityCategory;
+}
+
+void Account::setPriorityCategory(PassengerCategory cat) {
+    this->priorityCategory = cat;
+}
+
+PriorityStatus Account::getPriorityStatus() const {
+    return priorityStatus;
+}
+
+void Account::setPriorityStatus(PriorityStatus st) {
+    this->priorityStatus = st;
+}
+
+std::string Account::getFrontImagePath() const {
+    return frontImagePath;
+}
+
+void Account::setFrontImagePath(const std::string& path) {
+    this->frontImagePath = path;
+}
+
+std::string Account::getBackImagePath() const {
+    return backImagePath;
+}
+
+void Account::setBackImagePath(const std::string& path) {
+    this->backImagePath = path;
+}
+
+bool Account::isPriorityApproved() const {
+    return role == UserRole::USER &&
+           priorityStatus == PriorityStatus::APPROVED &&
+           priorityCategory != PassengerCategory::NORMAL;
+}
+
+double Account::getDiscountRate() const {
+    if (!isPriorityApproved()) {
+        return 0.0;
+    }
+    // Tận dụng hàm tính giảm giá có sẵn trong lớp Passenger
+    Passenger passenger("", fullName, phone, "", priorityCategory);
+    return passenger.getDiscountRate();
+}
+
+std::string Account::getPriorityCategoryLabel() const {
+    switch (priorityCategory) {
+        case PassengerCategory::STUDENT:
+            return "Học sinh / Sinh viên";
+        case PassengerCategory::ELDERLY:
+            return "Người cao tuổi";
+        case PassengerCategory::NORMAL:
+        default:
+            return "Khách thường";
+    }
+}
+
+std::string Account::getPriorityStatusLabel() const {
+    switch (priorityStatus) {
+        case PriorityStatus::PENDING:
+            return "Chờ duyệt";
+        case PriorityStatus::APPROVED:
+            return "Đã duyệt";
+        case PriorityStatus::REJECTED:
+            return "Từ chối";
+        case PriorityStatus::NONE:
+        default:
+            return "Chưa đăng ký";
+    }
 }
 
 bool Account::validatePhone(const std::string& phone, std::string* errorMsg) {

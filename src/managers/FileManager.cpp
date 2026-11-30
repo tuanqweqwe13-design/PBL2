@@ -8,6 +8,27 @@
 #include <iostream>
 #include <vector>
 
+static std::vector<std::string> splitStops(const std::string& raw) {
+    std::vector<std::string> result;
+    std::stringstream ss(raw);
+    std::string item;
+    while (std::getline(ss, item, ';')) {
+        if (!item.empty()) {
+            result.push_back(item);
+        }
+    }
+    return result;
+}
+
+static std::string joinStops(const std::vector<std::string>& stops) {
+    std::string out;
+    for (size_t i = 0; i < stops.size(); i++) {
+        if (i > 0) out += ";";
+        out += stops[i];
+    }
+    return out;
+}
+
 void FileManager::loadRoutes(RouteManager& routeMgr, const std::string& filename) {
     std::ifstream file(filename);
     if (!file.is_open()) return;
@@ -42,6 +63,12 @@ void FileManager::loadRoutes(RouteManager& routeMgr, const std::string& filename
             }
 
             Route r(routeId, routeName, departure, destination, dist, price, bType, depTime, arrTime);
+            if (tokens.size() >= 10 && !tokens[9].empty()) {
+                r.setOutboundStops(splitStops(tokens[9]));
+            }
+            if (tokens.size() >= 11 && !tokens[10].empty()) {
+                r.setReturnStops(splitStops(tokens[10]));
+            }
             routeMgr.addRoute(r);
         }
     }
@@ -62,7 +89,12 @@ void FileManager::saveRoutes(const RouteManager& routeMgr, const std::string& fi
              << list[i].getBasePrice() << "|"
              << (list[i].getRouteType() == BusType::CITY ? 0 : 1) << "|"
              << list[i].getDepartureTime() << "|"
-             << list[i].getArrivalTime() << "\n";
+             << list[i].getArrivalTime();
+        if (!list[i].getOutboundStops().empty() || !list[i].getReturnStops().empty()) {
+            file << "|" << joinStops(list[i].getOutboundStops())
+                 << "|" << joinStops(list[i].getReturnStops());
+        }
+        file << "\n";
     }
     file.close();
 }
@@ -343,7 +375,27 @@ void FileManager::loadAccounts(AccountManager& accMgr, const std::string& filena
             std::string birthDate = (tokens.size() > 5) ? tokens[5] : "";
             std::string phone = (tokens.size() > 6) ? tokens[6] : "";
 
-            accMgr.addAccount(Account(username, password, role, fullName, gender, birthDate, phone));
+            PassengerCategory pCat = PassengerCategory::NORMAL;
+            PriorityStatus pStatus = PriorityStatus::NONE;
+            std::string frontImg = (tokens.size() > 9) ? tokens[9] : "";
+            std::string backImg = (tokens.size() > 10) ? tokens[10] : "";
+
+            if (tokens.size() > 7 && !tokens[7].empty()) {
+                try {
+                    int rawCat = std::stoi(tokens[7]);
+                    if (rawCat == 1) pCat = PassengerCategory::STUDENT;
+                    else if (rawCat == 2) pCat = PassengerCategory::ELDERLY;
+                } catch (...) {}
+            }
+            if (tokens.size() > 8 && !tokens[8].empty()) {
+                try {
+                    int rawSt = std::stoi(tokens[8]);
+                    if (rawSt >= 0 && rawSt <= 3) pStatus = static_cast<PriorityStatus>(rawSt);
+                } catch (...) {}
+            }
+
+            accMgr.addAccount(Account(username, password, role, fullName, gender, birthDate, phone,
+                                      pCat, pStatus, frontImg, backImg));
         }
     }
     file.close();
@@ -361,7 +413,11 @@ void FileManager::saveAccounts(const AccountManager& accMgr, const std::string& 
              << list[i].getFullName() << "|"
              << list[i].getGender() << "|"
              << list[i].getBirthDate() << "|"
-             << list[i].getPhone() << "\n";
+             << list[i].getPhone() << "|"
+             << static_cast<int>(list[i].getPriorityCategory()) << "|"
+             << static_cast<int>(list[i].getPriorityStatus()) << "|"
+             << list[i].getFrontImagePath() << "|"
+             << list[i].getBackImagePath() << "\n";
     }
     file.close();
 }

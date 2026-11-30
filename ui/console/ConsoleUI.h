@@ -51,6 +51,8 @@ private:
     void handleBookTicket();
     void handleScanCityTicket();
     void handleManageTickets();
+    void handlePassengerPriority();
+    void handleAdminVerifyPriority();
     void handlePassengerMenu();
     void handleAdminMenu();
     void handleStaffMenu();

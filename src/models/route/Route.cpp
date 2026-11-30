@@ -88,6 +88,22 @@ void Route::setArrivalTime(const std::string& arrivalTime) {
     this->arrivalTime = arrivalTime;
 }
 
+const std::vector<std::string>& Route::getOutboundStops() const {
+    return outboundStops;
+}
+
+void Route::setOutboundStops(const std::vector<std::string>& stops) {
+    this->outboundStops = stops;
+}
+
+const std::vector<std::string>& Route::getReturnStops() const {
+    return returnStops;
+}
+
+void Route::setReturnStops(const std::vector<std::string>& stops) {
+    this->returnStops = stops;
+}
+
 void Route::displayRoute() const {
     std::string typeStr = (routeType == BusType::CITY) ? "Nội đô DanaBus" : "Liên tỉnh liền kề";
     std::string timeStr = departureTime + " - " + arrivalTime;

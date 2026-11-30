@@ -187,6 +187,14 @@ void ConsoleUI::handleBuyCityTicket() {
     std::string expDate = CityBusTicket::calculateExpiryDate(bookingDate, tType);
     std::string ticketId = ticketMgr.getNextTicketId("TC_", 100);
 
+    double discountRate = (currentAccount != nullptr) ? currentAccount->getDiscountRate() : 0.0;
+    if (discountRate > 0.0) {
+        basePrice = basePrice * (1.0 - discountRate);
+        std::cout << "-> Áp dụng ưu đãi Đối tượng ưu tiên (" << currentAccount->getPriorityCategoryLabel()
+                  << "): Giảm " << static_cast<int>(discountRate * 100)
+                  << "% -> Còn " << static_cast<long long>(basePrice) << " VNĐ\n";
+    }
+
     CityBusTicket* ticket = new CityBusTicket(ticketId, name, phone, bookingDate, basePrice, tType, routeId, expDate, depTime, arrTime, 0);
     ticketMgr.addTicket(ticket);
     FileManager::saveTickets(ticketMgr, ticketFile);
@@ -238,6 +246,13 @@ void ConsoleUI::handleBuyIntercityTicket() {
 
     Route* r = routeMgr.findRoute(trip->getRouteId());
     double basePrice = r ? r->getBasePrice() : 70000.0;
+    double discountRate = (currentAccount != nullptr) ? currentAccount->getDiscountRate() : 0.0;
+    if (discountRate > 0.0) {
+        basePrice = basePrice * (1.0 - discountRate);
+        std::cout << "-> Áp dụng ưu đãi Đối tượng ưu tiên (" << currentAccount->getPriorityCategoryLabel()
+                  << "): Giảm " << static_cast<int>(discountRate * 100)
+                  << "% -> Giá vé còn " << static_cast<long long>(basePrice) << " VNĐ\n";
+    }
     std::string pickup = r ? r->getDeparture() : "Bến xe khởi hành";
     std::string dropoff = r ? r->getDestination() : "Bến xe đến";
 
@@ -1435,6 +1450,131 @@ void ConsoleUI::handleScanCityTicket() {
     }
 }
 
+void ConsoleUI::handlePassengerPriority() {
+    if (!currentAccount) return;
+
+    std::cout << "\n================ ĐỐI TƯỢNG ƯU TIÊN (GIẢM GIÁ 50%) ================\n";
+    std::cout << "Đối tượng hiện tại : " << currentAccount->getPriorityCategoryLabel() << "\n";
+    std::cout << "Trạng thái xác minh: " << currentAccount->getPriorityStatusLabel() << "\n";
+    if (currentAccount->isPriorityApproved()) {
+        std::cout << "Ưu đãi đang áp dụng: Giảm " << static_cast<int>(currentAccount->getDiscountRate() * 100) << "% giá vé khi đặt vé.\n";
+    }
+    if (!currentAccount->getFrontImagePath().empty()) {
+        std::cout << "Ảnh mặt trước      : " << currentAccount->getFrontImagePath() << "\n";
+    }
+    if (!currentAccount->getBackImagePath().empty()) {
+        std::cout << "Ảnh mặt sau        : " << currentAccount->getBackImagePath() << "\n";
+    }
+    std::cout << "------------------------------------------------------------------\n";
+    std::cout << "Bạn có muốn đăng ký / cập nhật hồ sơ Đối tượng ưu tiên không? (y/n): ";
+    char ans = 'n';
+    std::cin >> ans;
+    std::cin.ignore(1000, '\n');
+    if (ans != 'y' && ans != 'Y') {
+        return;
+    }
+
+    std::cout << "Chọn loại đối tượng ưu tiên:\n";
+    std::cout << "  [1] Học sinh / Sinh viên (Giảm 50%)\n";
+    std::cout << "  [2] Người cao tuổi (Giảm 50%)\n";
+    std::cout << "Lựa chọn (1-2): ";
+    int catChoice = 0;
+    std::cin >> catChoice;
+    std::cin.ignore(1000, '\n');
+
+    PassengerCategory cat = PassengerCategory::NORMAL;
+    if (catChoice == 1) cat = PassengerCategory::STUDENT;
+    else if (catChoice == 2) cat = PassengerCategory::ELDERLY;
+    else {
+        std::cout << "[X] Lựa chọn không hợp lệ!\n";
+        return;
+    }
+
+    std::string frontPath, backPath;
+    std::cout << "Nhập đường dẫn / tên file ảnh MẶT TRƯỚC (Thẻ HSSV / CCCD): ";
+    std::getline(std::cin, frontPath);
+    frontPath = trimString(frontPath);
+
+    std::cout << "Nhập đường dẫn / tên file ảnh MẶT SAU (Thẻ HSSV / CCCD): ";
+    std::getline(std::cin, backPath);
+    backPath = trimString(backPath);
+
+    if (frontPath.empty() || backPath.empty()) {
+        std::cout << "[X] Phải cung cấp đầy đủ ảnh cả 2 mặt để Admin xác minh!\n";
+        return;
+    }
+
+    currentAccount->setPriorityCategory(cat);
+    currentAccount->setFrontImagePath(frontPath);
+    currentAccount->setBackImagePath(backPath);
+    currentAccount->setPriorityStatus(PriorityStatus::PENDING);
+
+    FileManager::saveAccounts(accMgr, accountFile);
+    FileManager::saveAccounts(accMgr, accountAltFile);
+
+    std::cout << "\n[OK] Đã gửi hồ sơ Đối tượng ưu tiên (" << currentAccount->getPriorityCategoryLabel()
+              << ")! Vui lòng đợi Admin duyệt để được áp dụng giảm giá 50%.\n";
+}
+
+void ConsoleUI::handleAdminVerifyPriority() {
+    std::cout << "\n================ XÁC MINH ĐỐI TƯỢNG ƯU TIÊN ================\n";
+    LinkedList<Account>& list = accMgr.getAccountList();
+
+    int count = 0;
+    for (int i = 0; i < list.size(); i++) {
+        if (list[i].getRole() == UserRole::USER && list[i].getPriorityStatus() != PriorityStatus::NONE) {
+            count++;
+            std::cout << "[" << count << "] Tài khoản: " << list[i].getUsername()
+                      << " | Họ tên: " << list[i].getFullName()
+                      << " | SĐT: " << list[i].getPhone() << "\n"
+                      << "    Đối tượng : " << list[i].getPriorityCategoryLabel()
+                      << " | Trạng thái: " << list[i].getPriorityStatusLabel() << "\n"
+                      << "    Mặt trước : " << list[i].getFrontImagePath() << "\n"
+                      << "    Mặt sau   : " << list[i].getBackImagePath() << "\n";
+        }
+    }
+
+    if (count == 0) {
+        std::cout << "Hiện chưa có hồ sơ Đối tượng ưu tiên nào cần xác minh.\n";
+        return;
+    }
+
+    std::cout << "------------------------------------------------------------\n";
+    std::cout << "Nhập tên đăng nhập cần xác minh (hoặc '0' để quay lại): ";
+    std::string uname;
+    std::cin >> uname;
+    if (uname == "0") return;
+
+    Account* target = accMgr.findAccount(uname);
+    if (!target || target->getRole() != UserRole::USER || target->getPriorityStatus() == PriorityStatus::NONE) {
+        std::cout << "[X] Không tìm thấy hồ sơ ưu tiên cho tài khoản này!\n";
+        return;
+    }
+
+    std::cout << "\n--- Hồ sơ: " << target->getUsername() << " (" << target->getFullName() << ") ---\n";
+    std::cout << "Đối tượng : " << target->getPriorityCategoryLabel() << "\n";
+    std::cout << "Trạng thái: " << target->getPriorityStatusLabel() << "\n";
+    std::cout << "Mặt trước : " << target->getFrontImagePath() << "\n";
+    std::cout << "Mặt sau   : " << target->getBackImagePath() << "\n";
+    std::cout << "Chọn hành động: [1] Duyệt (Giảm 50%)  [2] Từ chối  [0] Hủy: ";
+
+    int action = 0;
+    std::cin >> action;
+    if (action == 1) {
+        target->setPriorityStatus(PriorityStatus::APPROVED);
+        FileManager::saveAccounts(accMgr, accountFile);
+        FileManager::saveAccounts(accMgr, accountAltFile);
+        std::cout << "[OK] Đã DUYỆT đối tượng ưu tiên cho tài khoản [" << target->getUsername() << "] (Áp dụng giảm giá 50%).\n";
+    } else if (action == 2) {
+        target->setPriorityStatus(PriorityStatus::REJECTED);
+        FileManager::saveAccounts(accMgr, accountFile);
+        FileManager::saveAccounts(accMgr, accountAltFile);
+        std::cout << "[OK] Đã TỪ CHỐI hồ sơ đối tượng ưu tiên của tài khoản [" << target->getUsername() << "].\n";
+    } else {
+        std::cout << "Đã hủy thao tác.\n";
+    }
+}
+
 void ConsoleUI::handlePassengerMenu() {
     int userChoice = -1;
     do {
@@ -1443,6 +1583,7 @@ void ConsoleUI::handlePassengerMenu() {
         std::cout << "2. Đặt vé xe (Nội đô DanaBus / Liên tỉnh)\n";
         std::cout << "3. Quản lý vé đã mua (Xem chi tiết / Hủy vé)\n";
         std::cout << "4. Quét vé lên xe buýt nội thành\n";
+        std::cout << "5. Đối tượng ưu tiên (Đăng ký giảm giá / Xem trạng thái)\n";
         std::cout << "0. Quay lại menu chính\n";
         std::cout << "=================================================\n";
         std::cout << "Nhập lựa chọn: ";
@@ -1460,6 +1601,9 @@ void ConsoleUI::handlePassengerMenu() {
                 break;
             case 4:
                 handleScanCityTicket();
+                break;
+            case 5:
+                handlePassengerPriority();
                 break;
             case 0:
                 FileManager::saveTickets(ticketMgr, ticketFile);
@@ -1483,6 +1627,7 @@ void ConsoleUI::handleAdminMenu() {
         std::cout << "6. Xem danh sách tất cả tài khoản trong hệ thống\n";
         std::cout << "7. Đăng ký tài khoản mới (Admin / Staff / Khách hàng)\n";
         std::cout << "8. Quét vé lên xe buýt nội thành\n";
+        std::cout << "9. Xác minh Đối tượng ưu tiên\n";
         std::cout << "0. Đăng xuất tài khoản\n";
         std::cout << "----------------------------------------------------\n";
         std::cout << "Nhập lựa chọn: ";
@@ -1512,6 +1657,9 @@ void ConsoleUI::handleAdminMenu() {
                 break;
             case 8:
                 handleScanCityTicket();
+                break;
+            case 9:
+                handleAdminVerifyPriority();
                 break;
             case 0:
                 break;

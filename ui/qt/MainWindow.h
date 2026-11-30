@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QCheckBox>
 #include <QGridLayout>
+#include <QVBoxLayout>
 #include <QVector>
 #include <QCloseEvent>
 #include <QStackedWidget>
@@ -26,6 +27,9 @@
 #include "managers/TicketManager.h"
 #include "managers/AccountManager.h"
 #include "managers/FileManager.h"
+
+class AnalyticsDonutChartWidget;
+class AnalyticsBarChartWidget;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -52,6 +56,8 @@ private slots:
     void onRefreshStats();
     void onLogout();
     void onOpenRegisterDialog();
+    void onOpenPriorityDialog();
+    void onVerifyPriorityAccount(const QString& username);
     void handleLoginAction();
     void showForgotPasswordDialog();
     void onEditRouteDirect(const QString& routeId);
@@ -80,7 +86,7 @@ private:
     std::string accountFile;
     std::string accountAltFile;
 
-    int selectedSeat;
+    QVector<int> selectedSeats;
     QVector<QPushButton*> seatButtons;
 
     QStackedWidget *rootStack;
@@ -90,28 +96,50 @@ private:
     QLineEdit *txtLoginUser;
     QLineEdit *txtLoginPass;
     QLabel *lblLoginError;
-    QLabel *lblMenuBanner;
 
     QLabel *lblUserInfo;
+    QPushButton *btnPriority;
     QPushButton *btnLogout;
     QPushButton *btnRegisterAcc;
+    QVector<QPushButton*> topNavButtons;
+    QStackedWidget *skyHeroStack;
 
     QTabWidget *mainTabs;
 
     QTableWidget *tblCityRoutes;
+    QLabel *lblCityEmpty;
     QLineEdit *txtSearchCityRoute;
+    int cityFilterMode;
+    QVector<QPushButton*> cityFilterButtons;
     QLabel *lblCityPriceBanner;
+    QLabel *lblCityStubCode;
+    QLabel *lblCityStubPath;
     QLabel *lblCityTicketRule;
     QComboBox *cbCityRouteId;
-    QLineEdit *txtCityDepTime;
-    QLineEdit *txtCityArrTime;
+    QLabel *lblCityRouteHoursNote;
+    QLabel *lblCityOrderLeft;
+    QLabel *lblCityOrderSummary;
+    QLabel *lblCityNeedHint;
+    QWidget *cityStopsCard;
+    QLabel *lblCityStopsTitle;
+    QLabel *lblCityStopsCount;
+    QPushButton *btnCityDirOutbound;
+    QPushButton *btnCityDirReturn;
+    int cityStopsDirection;
+    QString currentCityRouteId;
+    QVBoxLayout *cityStopsListLayout;
+    QLabel *lblCitySumDist;
+    QLabel *lblCitySumHours;
+    QLabel *lblCitySumCount;
     QComboBox *cbCityTicketType;
     QLineEdit *txtCityName;
     QLineEdit *txtCityPhone;
     QPushButton *btnBookCity;
 
     QComboBox *cbIntercityTrips;
-    QLabel *lblTripDetail;
+    QLabel *lblTripRouteVal;
+    QLabel *lblTripPlateVal;
+    QLabel *lblTripSeatsVal;
     QWidget *seatGridWidget;
     QGridLayout *seatLayout;
     QLineEdit *txtInterName;
@@ -122,29 +150,39 @@ private:
     QLabel *lblLocationHint;
     QPushButton *btnSwapLocation;
     QCheckBox *chkLuggage;
+    QWidget *seatChipsContainer;
+    QGridLayout *seatChipsLayout;
     QLabel *lblSelectedSeat;
+    QLabel *lblInterPriceLabel;
+    QLabel *lblInterTicketPrice;
+    QLabel *lblInterTotalPrice;
     QPushButton *btnBookIntercity;
 
     QLineEdit *txtSearchPhone;
     QPushButton *btnSearchPhone;
+    QComboBox *cbLookupSort;
     QTableWidget *tblLookupTickets;
     QLabel *lblLookupFooter;
     QLineEdit *txtCancelId;
     QPushButton *btnCancelTicket;
+    QLabel *lblCancelStatus;
     QLineEdit *txtScanTicketId;
     QComboBox *cbScanRouteId;
     QPushButton *btnScanTicket;
+    QLabel *lblScanStatus;
 
     QTableWidget *tblAdminRoutes;
     QTableWidget *tblAdminBuses;
     QTableWidget *tblAdminDrivers;
     QTableWidget *tblAdminAccounts;
+    QTableWidget *tblAdminPriority;
 
     int currentAdminTab;
     QPushButton *btnNavRoutes;
     QPushButton *btnNavBuses;
     QPushButton *btnNavDrivers;
     QPushButton *btnNavAccounts;
+    QPushButton *btnNavPriority;
     QLineEdit *txtSearchAdmin;
     QPushButton *btnAddAdmin;
     QPushButton *btnRemoveAdmin;
@@ -155,20 +193,29 @@ private:
     QWidget* createAccountActionWidget(const QString& username);
     QWidget* createBadgeWidget(const QString& text, const QString& bgColor, const QString& textColor);
 
+    QLabel *lblStatsDate;
     QLabel *lblTotalRevenue;
     QLabel *lblTopCustomer;
     QLabel *lblTripStats;
+    AnalyticsDonutChartWidget *chartRevShare;
+    AnalyticsBarChartWidget *chartTopRoutes;
+    QStackedWidget *statsStack;
+    QVector<QPushButton*> statsSegButtons;
     QTableWidget *tblTopCustomers;
     QTableWidget *tblTopRoutes;
     QTableWidget *tblTopBuses;
     QTableWidget *tblOccupancy;
     QPushButton *btnRefreshAnalytics;
 
+    void applyCityRouteFilters();
+    void updateLookupActionButtons();
     void detectDataFiles();
     void loadData();
     void saveData();
 
     std::string resolveCurrentUserPhone() const;
+    QString resolvePriorityImagePath(const std::string& storedPath) const;
+    void updatePriorityButtonState();
     void updateCityRouteHoursDisplay(const std::string& routeId);
     void showRegisterDialog();
     void updateUIPermissions();
@@ -176,18 +223,34 @@ private:
     void setupUI();
     QWidget* createLoginPage();
     QWidget* createMainAppPage();
+    QWidget* createCityHeroWidget();
+    QWidget* createIntercityHeroWidget();
+    QWidget* createLookupHeroWidget();
+    QWidget* createAdminHeroWidget();
+    QWidget* createStatsHeroWidget();
     QWidget* createCityBusTab();
     QWidget* createIntercityBusTab();
     QWidget* createLookupCancelTab();
     QWidget* createAdminManageTab();
     QWidget* createAdminStatsTab();
 
+    void syncTopNavSelection(int index);
     void refreshCityRoutesTable();
+    void updateCityRoutesTableHeight();
+    void updateCityOrderSummary();
+    void updateCityBookButtonState();
+    void selectCityRouteById(const QString& routeId);
+    void updateCityTableSelectionBadges();
+    void updateCityRouteDetailCard(const std::string& routeId);
     void refreshScanRoutesCombo();
     void refreshIntercityTripsCombo();
     void refreshSeatMap(const std::string& tripId);
     void updatePickupDropoffList(const std::string& tripId);
+    void updateIntercityBookingSummary();
+    void updateIntercityBookButtonState();
     void refreshAdminData();
+    void updateBatchDeleteButton();
+    void onBatchRemoveSelected();
     void refreshAnalyticsData();
 
     void animateTabTransition(int index);

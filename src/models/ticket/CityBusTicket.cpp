@@ -162,6 +162,9 @@ std::string CityBusTicket::getTicketTypeLabel() const {
 }
 
 double CityBusTicket::calculateFinalPrice() const {
+    if (basePrice > 0.0) {
+        return basePrice;
+    }
     switch (ticketType) {
         case CityTicketType::SINGLE_PASS:
             return 6000.0;

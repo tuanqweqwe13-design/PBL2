@@ -2,11 +2,19 @@
 #define ACCOUNT_H
 
 #include <string>
+#include "Passenger.h"
 
 enum class UserRole {
     ADMIN,
     STAFF,
     USER
+};
+
+enum class PriorityStatus {
+    NONE = 0,
+    PENDING = 1,
+    APPROVED = 2,
+    REJECTED = 3
 };
 
 class Account {
@@ -18,12 +26,20 @@ private:
     std::string gender;
     std::string birthDate;
     std::string phone;
+    PassengerCategory priorityCategory;
+    PriorityStatus priorityStatus;
+    std::string frontImagePath;
+    std::string backImagePath;
 
 public:
     Account();
     Account(const std::string& username, const std::string& password, UserRole role,
             const std::string& fullName = "", const std::string& gender = "",
-            const std::string& birthDate = "", const std::string& phone = "");
+            const std::string& birthDate = "", const std::string& phone = "",
+            PassengerCategory priorityCategory = PassengerCategory::NORMAL,
+            PriorityStatus priorityStatus = PriorityStatus::NONE,
+            const std::string& frontImagePath = "",
+            const std::string& backImagePath = "");
     ~Account();
 
     std::string getUsername() const;
@@ -52,6 +68,23 @@ public:
 
     std::string getPhone() const;
     void setPhone(const std::string& p);
+
+    PassengerCategory getPriorityCategory() const;
+    void setPriorityCategory(PassengerCategory cat);
+
+    PriorityStatus getPriorityStatus() const;
+    void setPriorityStatus(PriorityStatus st);
+
+    std::string getFrontImagePath() const;
+    void setFrontImagePath(const std::string& path);
+
+    std::string getBackImagePath() const;
+    void setBackImagePath(const std::string& path);
+
+    bool isPriorityApproved() const;
+    double getDiscountRate() const;
+    std::string getPriorityCategoryLabel() const;
+    std::string getPriorityStatusLabel() const;
 
     static bool isValidPhone(const std::string& phone);
     static bool validatePhone(const std::string& phone, std::string* errorMsg = nullptr);
