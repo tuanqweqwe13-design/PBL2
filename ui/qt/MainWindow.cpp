@@ -1339,6 +1339,29 @@ static void applyHeaderAlignments(QTableWidget *tbl, const QVector<Qt::Alignment
     }
 }
 
+class SortableTableItem : public QTableWidgetItem {
+public:
+    using QTableWidgetItem::QTableWidgetItem;
+    bool operator<(const QTableWidgetItem &other) const override {
+        QVariant v1 = data(Qt::UserRole);
+        QVariant v2 = other.data(Qt::UserRole);
+        if (v1.isValid() && v2.isValid()) {
+            if (v1.typeId() == QMetaType::Double || v2.typeId() == QMetaType::Double) {
+                return v1.toDouble() < v2.toDouble();
+            }
+            if (v1.typeId() == QMetaType::Int || v1.typeId() == QMetaType::LongLong ||
+                v2.typeId() == QMetaType::Int || v2.typeId() == QMetaType::LongLong) {
+                return v1.toLongLong() < v2.toLongLong();
+            }
+            if (v1.typeId() == QMetaType::QDate && v2.typeId() == QMetaType::QDate) {
+                return v1.toDate() < v2.toDate();
+            }
+            return v1.toString().localeAwareCompare(v2.toString()) < 0;
+        }
+        return text().localeAwareCompare(other.text()) < 0;
+    }
+};
+
 static void applyCleanTableStyle(QTableWidget *tbl, int rowHeight = 46) {
     if (!tbl) return;
     tbl->setFocusPolicy(Qt::NoFocus);
@@ -1375,6 +1398,7 @@ static void applyCleanTableStyle(QTableWidget *tbl, int rowHeight = 46) {
         "  border-bottom: 1px solid #bcd3e8;"
         "  padding: 11px 10px;"
         "}"
+        "QHeaderView::section:hover { background-color: #f4f9ff; color: #1d6fe0; }"
         "QTableWidget::item {"
         "  padding: 0 10px;"
         "  border-bottom: 1px solid #e6f1fd;"
@@ -3572,6 +3596,7 @@ void MainWindow::updateCityRoutesTableHeight() {
 }
 
 void MainWindow::refreshCityRoutesTable() {
+    tblCityRoutes->setSortingEnabled(false);
     tblCityRoutes->setRowCount(0);
     cbCityRouteId->blockSignals(true);
     cbCityRouteId->clear();
@@ -3588,13 +3613,13 @@ void MainWindow::refreshCityRoutesTable() {
             QString depPlace = QString::fromStdString(list[i].getDeparture());
             QString destPlace = QString::fromStdString(list[i].getDestination());
 
-            QTableWidgetItem *item0 = new QTableWidgetItem("");
+            QTableWidgetItem *item0 = new SortableTableItem("");
             item0->setData(Qt::UserRole, rId);
             tblCityRoutes->setItem(row, 0, item0);
             tblCityRoutes->setCellWidget(row, 0, new RouteCodeCellWidget(rId, isRouteLiveNow(dep, arr), tblCityRoutes));
 
             QString routePath = QString("%1 › %2").arg(depPlace, destPlace);
-            QTableWidgetItem *pathItem = new QTableWidgetItem("");
+            QTableWidgetItem *pathItem = new SortableTableItem("");
             pathItem->setData(Qt::UserRole, depPlace);
             QStringList allSearchTokens;
             allSearchTokens << rId << depPlace << destPlace;
@@ -3608,18 +3633,18 @@ void MainWindow::refreshCityRoutesTable() {
             tblCityRoutes->setItem(row, 1, pathItem);
             tblCityRoutes->setCellWidget(row, 1, new RoutePathCellWidget(depPlace, destPlace, tblCityRoutes));
 
-            QTableWidgetItem *itemDep = new QTableWidgetItem(dep);
+            QTableWidgetItem *itemDep = new SortableTableItem(dep);
             itemDep->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             itemDep->setForeground(QColor("#0c2340"));
             tblCityRoutes->setItem(row, 2, itemDep);
 
-            QTableWidgetItem *itemArr = new QTableWidgetItem(arr);
+            QTableWidgetItem *itemArr = new SortableTableItem(arr);
             itemArr->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             itemArr->setForeground(QColor("#0c2340"));
             tblCityRoutes->setItem(row, 3, itemArr);
 
             double dist = list[i].getDistanceKm();
-            QTableWidgetItem *itemDist = new QTableWidgetItem(formatDistanceVN(dist));
+            QTableWidgetItem *itemDist = new SortableTableItem(formatDistanceVN(dist));
             itemDist->setData(Qt::UserRole, dist);
             itemDist->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             itemDist->setForeground(QColor("#0c2340"));
@@ -3631,6 +3656,7 @@ void MainWindow::refreshCityRoutesTable() {
         }
     }
     cbCityRouteId->blockSignals(false);
+    tblCityRoutes->setSortingEnabled(true);
     applyCityRouteFilters();
 
     if (cbCityRouteId->count() > 0) {
@@ -5116,6 +5142,7 @@ std::string MainWindow::resolveCurrentUserPhone() const {
 }
 
 void MainWindow::onSearchPhone() {
+    tblLookupTickets->setSortingEnabled(false);
     tblLookupTickets->setRowCount(0);
 
     bool isCustomer = (currentAccount && currentAccount->getRole() == UserRole::USER);
@@ -5237,13 +5264,13 @@ void MainWindow::onSearchPhone() {
         Ticket* curTicket = matched[i];
         tblLookupTickets->insertRow(row);
 
-        QTableWidgetItem *item0 = new QTableWidgetItem(QString::fromStdString(curTicket->getTicketId()));
+        QTableWidgetItem *item0 = new SortableTableItem(QString::fromStdString(curTicket->getTicketId()));
         applyMonoCodeStyle(item0);
         item0->setTextAlignment(Qt::AlignCenter);
         tblLookupTickets->setItem(row, 0, item0);
 
-        tblLookupTickets->setItem(row, 1, new QTableWidgetItem(QString::fromStdString(curTicket->getPassengerName())));
-        tblLookupTickets->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(curTicket->getPassengerPhone())));
+        tblLookupTickets->setItem(row, 1, new SortableTableItem(QString::fromStdString(curTicket->getPassengerName())));
+        tblLookupTickets->setItem(row, 2, new SortableTableItem(QString::fromStdString(curTicket->getPassengerPhone())));
         QString typeLabel = "Liên tỉnh";
         bool isMonthly = false;
         QString detail = "Bus nội đô DanaBus";
@@ -5280,23 +5307,31 @@ void MainWindow::onSearchPhone() {
             typeLabel = "Liên tỉnh";
             detail = QString("Ghế %1 (%2)").arg(it->getSeatNumber(), 2, 10, QChar('0')).arg(QString::fromStdString(it->getTripId()));
         }
+        QTableWidgetItem *typeItem = new SortableTableItem("");
+        typeItem->setData(Qt::UserRole, typeLabel);
+        tblLookupTickets->setItem(row, 3, typeItem);
         tblLookupTickets->setCellWidget(
             row, 3,
             createBadgeWidget(typeLabel, isMonthly ? "#f5b83d" : "#c9e0fb", isMonthly ? "#3b2a00" : "#1d6fe0")
         );
-        QTableWidgetItem *detailItem = new QTableWidgetItem(detail);
+        QTableWidgetItem *detailItem = new SortableTableItem(detail);
         if (detail.contains("hết hạn")) {
             detailItem->setForeground(QColor("#c2410c"));
         }
         tblLookupTickets->setItem(row, 4, detailItem);
 
-        QTableWidgetItem *pItem = new QTableWidgetItem(formatCurrencyVN(curTicket->calculateFinalPrice()));
+        double finalPriceVal = curTicket->calculateFinalPrice();
+        QTableWidgetItem *pItem = new SortableTableItem(formatCurrencyVN(finalPriceVal));
+        pItem->setData(Qt::UserRole, finalPriceVal);
         pItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         pItem->setForeground(QColor("#0f172a"));
         QFont fp = pItem->font(); fp.setWeight(QFont::DemiBold); pItem->setFont(fp);
         tblLookupTickets->setItem(row, 5, pItem);
 
         bool isPaid = (curTicket->getStatus() == TicketStatus::PAID);
+        QTableWidgetItem *statusItem = new SortableTableItem("");
+        statusItem->setData(Qt::UserRole, isPaid ? 0 : 1);
+        tblLookupTickets->setItem(row, 6, statusItem);
         if (isPaid) {
             tblLookupTickets->setCellWidget(row, 6, createDotStatusWidget("Đã thanh toán", "#10b981", "#334155"));
 
@@ -5328,6 +5363,7 @@ void MainWindow::onSearchPhone() {
         }
         row++;
     }
+    tblLookupTickets->setSortingEnabled(true);
     if (lblLookupFooter) {
         lblLookupFooter->setText(QString("Hiển thị %1 / %2 vé").arg(row).arg(list.size()));
     }
