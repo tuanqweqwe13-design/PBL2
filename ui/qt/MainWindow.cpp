@@ -3850,6 +3850,21 @@ void MainWindow::onBookCityTicket() {
         basePrice = basePrice * (1.0 - discountRate);
     }
 
+    QString confirmType = (cType == CityTicketType::SINGLE_PASS) ? "Vé lượt (1 lượt)" :
+                          (cType == CityTicketType::MONTHLY_SINGLE_ROUTE) ? "Vé tháng đơn tuyến" :
+                          "Vé tháng liên tuyến";
+    QString confirmRoute = (cType == CityTicketType::MONTHLY_INTER_ROUTE) ? "Toàn hệ thống nội đô" : QString::fromStdString(routeId);
+    if (!showModernConfirm(
+            this, ModernDialogTone::Info, "Xác nhận đặt vé nội đô",
+            QString("Bạn có chắc chắn muốn đặt <b>%1</b> (%2)?<br>"
+                    "Hành khách: <b>%3</b> · SĐT: %4<br>"
+                    "Thành tiền: <b>%5</b>")
+                .arg(confirmType, confirmRoute, QString::fromStdString(name),
+                     QString::fromStdString(phone), formatCurrencyVN(basePrice)),
+            "Xác nhận đặt vé", "Hủy")) {
+        return;
+    }
+
     std::string bookingDate = CityBusTicket::getCurrentDateStr();
     std::string expDate = CityBusTicket::calculateExpiryDate(bookingDate, cType);
     std::string tId = ticketMgr.getNextTicketId("TC_", 500);
@@ -4804,6 +4819,25 @@ void MainWindow::onBookIntercityTicket() {
     double basePrice = r ? r->getBasePrice() : 70000.0;
     double finalUnitBase = basePrice;
     std::string todayStr = CityBusTicket::getCurrentDateStr();
+
+    QStringList previewSeats;
+    for (int sNo : seatsToBook) previewSeats << QString("%1").arg(sNo, 2, 10, QChar('0'));
+    double previewTotal = finalUnitBase * seatsToBook.size() + luggageFee;
+    if (!showModernConfirm(
+            this, ModernDialogTone::Info, "Xác nhận đặt vé liên tỉnh",
+            QString("Bạn có chắc chắn muốn đặt <b>%1 ghế</b> (%2) cho chuyến <b>%3 · %4</b>?<br>"
+                    "Hành khách: <b>%5</b> · SĐT: %6<br>"
+                    "Tổng thanh toán: <b>%7</b>")
+                .arg(seatsToBook.size())
+                .arg(previewSeats.join(", "),
+                     QString::fromStdString(trip->getDepartureTime()),
+                     QString::fromStdString(trip->getDepartureDate()),
+                     QString::fromStdString(name),
+                     QString::fromStdString(phone),
+                     formatCurrencyVN(previewTotal)),
+            "Xác nhận đặt vé", "Hủy")) {
+        return;
+    }
 
     QStringList bookedIds;
     QStringList bookedSeatLabels;
