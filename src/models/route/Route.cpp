@@ -1,5 +1,4 @@
 #include "models/route/Route.h"
-#include <iomanip>
 
 Route::Route()
     : routeId(""), routeName(""), departure(""), destination(""),
@@ -102,17 +101,4 @@ const std::vector<std::string>& Route::getReturnStops() const {
 
 void Route::setReturnStops(const std::vector<std::string>& stops) {
     this->returnStops = stops;
-}
-
-void Route::displayRoute() const {
-    std::string typeStr = (routeType == BusType::CITY) ? "Nội đô DanaBus" : "Liên tỉnh liền kề";
-    std::string timeStr = departureTime + " - " + arrivalTime;
-    std::cout << std::left << std::setw(10) << routeId
-              << std::setw(30) << routeName
-              << std::setw(18) << departure
-              << std::setw(18) << destination
-              << std::setw(15) << timeStr
-              << std::setw(10) << distanceKm
-              << std::setw(12) << (long long)basePrice
-              << std::setw(18) << typeStr << "\n";
 }

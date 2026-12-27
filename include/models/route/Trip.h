@@ -2,7 +2,6 @@
 #define TRIP_H
 
 #include <string>
-#include <iostream>
 
 const int MAX_SEATS = 50;
 
@@ -44,9 +43,6 @@ public:
     bool isSeatBooked(int seatNo) const;
     bool bookSeat(int seatNo);
     bool cancelSeat(int seatNo);
-
-    void displaySeatMap() const;
-    void displayTripInfo() const;
 };
 
 #endif

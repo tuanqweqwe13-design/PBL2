@@ -86,8 +86,11 @@ public:
     std::string getPriorityExpiryDate() const;
     void setPriorityExpiryDate(const std::string& exp);
 
+    /// Kiểm tra ngày hết hạn ưu tiên so với ngày hệ thống
     bool isPriorityExpired() const;
+    /// Trả true nếu là USER, đã duyệt APPROVED và chưa hết hạn
     bool isPriorityApproved() const;
+    /// Trả tỷ lệ giảm giá (0.5 nếu hợp lệ, 0.0 nếu không)
     double getDiscountRate() const;
     std::string getPriorityCategoryLabel() const;
     std::string getPriorityStatusLabel() const;

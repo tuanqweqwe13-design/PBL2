@@ -36,7 +36,7 @@ public:
     void setExtraLuggageFee(double fee);
 
     virtual double calculateFinalPrice() const override;
-    virtual void printTicket() const override;
+    virtual std::string getSummary() const override;
 };
 
 #endif

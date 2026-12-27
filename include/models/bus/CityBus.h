@@ -24,7 +24,7 @@ public:
     std::string getRouteId() const;
     void setRouteId(const std::string& routeId);
 
-    virtual void displayBusInfo() const override;
+    virtual std::string getSummary() const override;
 };
 
 #endif

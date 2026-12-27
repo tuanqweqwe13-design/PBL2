@@ -28,7 +28,7 @@ public:
     void setStudentCardId(const std::string& studentCardId);
 
     double getDiscountRate() const;
-    virtual void displayInfo() const override;
+    virtual std::string getSummary() const override;
 };
 
 #endif

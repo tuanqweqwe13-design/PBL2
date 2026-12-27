@@ -24,7 +24,7 @@ public:
     int getTotalSeats() const;
     void setTotalSeats(int seats);
 
-    virtual void displayBusInfo() const override;
+    virtual std::string getSummary() const override;
 };
 
 #endif

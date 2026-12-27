@@ -1,5 +1,4 @@
 #include "models/bus/CityBus.h"
-#include <iomanip>
 
 CityBus::CityBus()
     : Bus("", "", 0, BusType::CITY), seatingSeats(0), standingSpaces(0), routeId("") {}
@@ -37,11 +36,11 @@ void CityBus::setRouteId(const std::string& routeId) {
     this->routeId = routeId;
 }
 
-void CityBus::displayBusInfo() const {
-    std::cout << "[Xe bus nội đô DanaBus] | Biển số: " << std::left << std::setw(12) << busPlate
-              << " | Tuyến phục vụ: " << std::setw(8) << (routeId.empty() ? "(Chưa)" : routeId)
-              << " | Tài xế: " << std::setw(20) << driverName
-              << " | Ghế ngồi: " << std::setw(4) << seatingSeats
-              << " | Chỗ đứng: " << std::setw(4) << standingSpaces
-              << " | Tổng tải: " << totalCapacity << "\n";
+std::string CityBus::getSummary() const {
+    return "[CityBus] " + busPlate +
+           " | Tuyen: " + (routeId.empty() ? "(Chua)" : routeId) +
+           " | TX: " + driverName +
+           " | Ghe: " + std::to_string(seatingSeats) +
+           ", Dung: " + std::to_string(standingSpaces) +
+           " (Tong: " + std::to_string(totalCapacity) + ")";
 }

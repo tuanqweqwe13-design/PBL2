@@ -59,7 +59,7 @@ public:
     static std::string calculateExpiryDate(const std::string& bookingDate, CityTicketType type);
 
     virtual double calculateFinalPrice() const override;
-    virtual void printTicket() const override;
+    virtual std::string getSummary() const override;
 };
 
 #endif

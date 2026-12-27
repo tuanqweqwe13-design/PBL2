@@ -1,5 +1,5 @@
 #include "models/person/Passenger.h"
-#include <iomanip>
+#include "core/PricingConstants.h"
 
 Passenger::Passenger()
     : Person(), category(PassengerCategory::NORMAL), studentCardId("") {}
@@ -30,26 +30,21 @@ void Passenger::setStudentCardId(const std::string& studentCardId) {
 double Passenger::getDiscountRate() const {
     switch (category) {
         case PassengerCategory::STUDENT:
-            return 0.5;
+            return BusPricing::PRIORITY_DISCOUNT_RATE;
         case PassengerCategory::ELDERLY:
-            return 0.5;
+            return BusPricing::PRIORITY_DISCOUNT_RATE;
         case PassengerCategory::NORMAL:
         default:
             return 0.0;
     }
 }
 
-void Passenger::displayInfo() const {
+std::string Passenger::getSummary() const {
     std::string catStr = "Khach thuong";
     if (category == PassengerCategory::STUDENT) {
         catStr = "Hoc sinh/Sinh vien (" + studentCardId + ")";
     } else if (category == PassengerCategory::ELDERLY) {
         catStr = "Nguoi cao tuoi";
     }
-
-    std::cout << std::left << std::setw(12) << id
-              << std::setw(25) << fullName
-              << std::setw(15) << phoneNumber
-              << std::setw(25) << email
-              << std::setw(20) << catStr << "\n";
+    return id + " | " + fullName + " | " + catStr;
 }

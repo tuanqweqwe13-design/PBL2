@@ -3,7 +3,6 @@
 
 #include <string>
 #include <vector>
-#include <iostream>
 #include "../bus/Bus.h"
 
 class Route {
@@ -67,8 +66,6 @@ public:
     void setStartTime(const std::string& t) { setDepartureTime(t); }
     std::string getEndTime() const { return getArrivalTime(); }
     void setEndTime(const std::string& t) { setArrivalTime(t); }
-
-    void displayRoute() const;
 };
 
 #endif

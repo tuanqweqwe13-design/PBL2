@@ -1,5 +1,4 @@
 #include "models/route/Trip.h"
-#include <iomanip>
 
 Trip::Trip()
     : tripId(""), routeId(""), busPlate(""), departureDate(""), departureTime(""), totalSeats(30) {
@@ -96,34 +95,4 @@ bool Trip::cancelSeat(int seatNo) {
     }
     seatsStatus[seatNo - 1] = false;
     return true;
-}
-
-void Trip::displaySeatMap() const {
-    std::cout << "\n========== SƠ ĐỒ CHỖ NGỒI CHUYẾN XE [" << tripId << "] ==========\n";
-    std::cout << "(Chú thích: [XX: O] = Còn trống | [XX: X] = Đã có người đặt)\n\n";
-
-    for (int i = 0; i < totalSeats; i++) {
-        int seatNum = i + 1;
-        std::cout << "[";
-        if (seatNum < 10) std::cout << "0";
-        std::cout << seatNum << ": " << (seatsStatus[i] ? "X" : "O") << "]  ";
-
-        if ((i + 1) % 2 == 0 && (i + 1) % 4 != 0) {
-            std::cout << "   <Lối đi>   ";
-        }
-        if ((i + 1) % 4 == 0) {
-            std::cout << "\n";
-        }
-    }
-    std::cout << "\n======================================================\n";
-}
-
-void Trip::displayTripInfo() const {
-    std::cout << std::left << std::setw(12) << tripId
-              << std::setw(10) << routeId
-              << std::setw(14) << busPlate
-              << std::setw(14) << departureDate
-              << std::setw(10) << departureTime
-              << std::setw(12) << (std::to_string(getAvailableSeatsCount()) + "/" + std::to_string(totalSeats))
-              << "\n";
 }

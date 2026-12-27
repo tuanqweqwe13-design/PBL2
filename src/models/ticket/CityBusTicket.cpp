@@ -1,5 +1,5 @@
 #include "models/ticket/CityBusTicket.h"
-#include <iomanip>
+#include "core/PricingConstants.h"
 #include <ctime>
 #include <cstdio>
 
@@ -138,7 +138,7 @@ std::string CityBusTicket::calculateExpiryDate(const std::string& bookingDate, C
     if (type == CityTicketType::SINGLE_PASS) {
         return bookingDate; // Hết hạn vào cuối ngày mua (23:59)
     }
-    return addDaysToDate(bookingDate, 30); // Không giới hạn lượt trong 30 ngày
+    return addDaysToDate(bookingDate, BusPricing::CITY_MONTHLY_VALID_DAYS); // Không giới hạn lượt trong 30 ngày
 }
 
 bool CityBusTicket::isExpired(const std::string& checkDate) const {
@@ -167,42 +167,21 @@ double CityBusTicket::calculateFinalPrice() const {
     }
     switch (ticketType) {
         case CityTicketType::SINGLE_PASS:
-            return 6000.0;
+            return BusPricing::CITY_SINGLE_PRICE;
         case CityTicketType::MONTHLY_SINGLE_ROUTE:
-            return 130000.0;
+            return BusPricing::CITY_MONTHLY_SINGLE_PRICE;
         case CityTicketType::MONTHLY_INTER_ROUTE:
-            return 200000.0;
+            return BusPricing::CITY_MONTHLY_INTER_PRICE;
         default:
             return basePrice;
     }
 }
 
-void CityBusTicket::printTicket() const {
-    std::string typeStr = getTicketTypeLabel();
+std::string CityBusTicket::getSummary() const {
     std::string effectiveExpiry = expiryDate.empty() ? bookingDate : expiryDate;
-
-    std::cout << "\n------------------------------------------------------\n";
-    std::cout << "         VÉ XE BUS NỘI ĐÔ ĐÀ NẴNG (DANABUS)           \n";
-    std::cout << "------------------------------------------------------\n";
-    std::cout << " Mã vé          : " << ticketId << "\n";
-    std::cout << " Hành khách     : " << passengerName << "\n";
-    std::cout << " Số điện thoại  : " << passengerPhone << "\n";
-    if (ticketType == CityTicketType::MONTHLY_INTER_ROUTE) {
-        std::cout << " Tuyến áp dụng  : Toàn bộ các tuyến nội thành (Liên tuyến)\n";
-    } else {
-        std::cout << " Tuyến áp dụng  : " << routeId << "\n";
-    }
-    std::cout << " Giờ hoạt động  : " << departureTime << " - " << arrivalTime << "\n";
-    std::cout << " Loại vé        : " << typeStr << "\n";
-    std::cout << " Ngày mua       : " << bookingDate << "\n";
-    if (ticketType == CityTicketType::SINGLE_PASS) {
-        std::cout << " Hạn sử dụng    : " << effectiveExpiry << " (Hết hạn 23:59 cuối ngày mua)\n";
-        std::cout << " Lượt sử dụng   : " << (scanCount >= 1 ? "Đã sử dụng (1/1 lượt)" : "Chưa sử dụng (0/1 lượt)") << "\n";
-    } else {
-        std::cout << " Hạn sử dụng    : " << effectiveExpiry << " (Không giới hạn lượt trong 30 ngày)\n";
-        std::cout << " Số lần đã quét : " << scanCount << " lượt\n";
-    }
-    std::cout << " Thành tiền     : " << (long long)calculateFinalPrice() << " VNĐ\n";
-    std::cout << " Trạng thái     : " << (status == TicketStatus::PAID ? "ĐÃ THANH TOÁN" : "ĐÃ HỦY") << "\n";
-    std::cout << "------------------------------------------------------\n";
+    std::string routeLabel = (ticketType == CityTicketType::MONTHLY_INTER_ROUTE) ? "ALL" : routeId;
+    return ticketId + " | " + getTicketTypeLabel() +
+           " | Tuyen: " + routeLabel +
+           " | HSD: " + effectiveExpiry +
+           " | Gia: " + std::to_string(static_cast<long long>(calculateFinalPrice())) + " VND";
 }

@@ -2,7 +2,6 @@
 #define PERSON_H
 
 #include <string>
-#include <iostream>
 
 class Person {
 protected:
@@ -29,7 +28,7 @@ public:
     std::string getEmail() const;
     void setEmail(const std::string& email);
 
-    virtual void displayInfo() const = 0;
+    virtual std::string getSummary() const = 0;
 };
 
 #endif

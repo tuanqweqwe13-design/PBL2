@@ -1,5 +1,4 @@
 #include "models/bus/IntercityBus.h"
-#include <iomanip>
 
 IntercityBus::IntercityBus()
     : Bus("", "", 0, BusType::INTERCITY), hasAirConditioner(true),
@@ -37,10 +36,10 @@ void IntercityBus::setTotalSeats(int seats) {
     this->totalCapacity = seats;
 }
 
-void IntercityBus::displayBusInfo() const {
-    std::cout << "[Xe bus liên tỉnh liền kề] | Biển số: " << std::left << std::setw(12) << busPlate
-              << " | Tài xế: " << std::setw(20) << driverName
-              << " | Tổng số ghế: " << std::setw(4) << totalSeats
-              << " | Điều hòa: " << (hasAirConditioner ? "Có" : "Không")
-              << " | Hầm xe: " << (hasLuggageCompartment ? "Rộng rãi" : "Tiêu chuẩn") << "\n";
+std::string IntercityBus::getSummary() const {
+    return "[IntercityBus] " + busPlate +
+           " | TX: " + driverName +
+           " | Ghe: " + std::to_string(totalSeats) +
+           " | Dieu hoa: " + (hasAirConditioner ? "Co" : "Khong") +
+           " | Ham xe: " + (hasLuggageCompartment ? "Co" : "Khong");
 }

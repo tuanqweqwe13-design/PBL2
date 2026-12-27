@@ -1,5 +1,4 @@
 #include "models/ticket/IntercityBusTicket.h"
-#include <iomanip>
 
 IntercityBusTicket::IntercityBusTicket()
     : Ticket("", "", "", "", 0.0), tripId(""), seatNumber(0),
@@ -60,23 +59,8 @@ double IntercityBusTicket::calculateFinalPrice() const {
     return basePrice + extraLuggageFee;
 }
 
-void IntercityBusTicket::printTicket() const {
-    std::cout << "\n======================================================\n";
-    std::cout << "      VÉ XE BUS LIÊN TỈNH LIỀN KỀ (ĐÀ NẴNG - HUẾ/QN)  \n";
-    std::cout << "======================================================\n";
-    std::cout << " Mã vé          : " << ticketId << "\n";
-    std::cout << " Mã chuyến xe   : " << tripId << "\n";
-    std::cout << " Vị trí ghế     : SỐ " << (seatNumber < 10 ? "0" : "") << seatNumber << "\n";
-    std::cout << " Hành khách     : " << passengerName << "\n";
-    std::cout << " Số điện thoại  : " << passengerPhone << "\n";
-    std::cout << " Bến đón        : " << pickupStation << "\n";
-    std::cout << " Bến trả        : " << dropoffStation << "\n";
-    std::cout << " Ngày đặt vé    : " << bookingDate << "\n";
-    std::cout << " Giá vé gốc     : " << (long long)basePrice << " VNĐ\n";
-    if (extraLuggageFee > 0) {
-        std::cout << " Phụ phí hành lý: " << (long long)extraLuggageFee << " VNĐ\n";
-    }
-    std::cout << " Tổng thanh toán: " << (long long)calculateFinalPrice() << " VNĐ\n";
-    std::cout << " Trạng thái     : " << (status == TicketStatus::PAID ? "ĐÃ THANH TOÁN" : "ĐÃ HỦY") << "\n";
-    std::cout << "======================================================\n";
+std::string IntercityBusTicket::getSummary() const {
+    return ticketId + " | Chuyen: " + tripId +
+           " | Ghe: " + std::to_string(seatNumber) +
+           " | Gia: " + std::to_string(static_cast<long long>(calculateFinalPrice())) + " VND";
 }

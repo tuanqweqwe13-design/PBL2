@@ -2,7 +2,6 @@
 #define TICKET_H
 
 #include <string>
-#include <iostream>
 
 enum class TicketStatus {
     PAID,
@@ -44,7 +43,7 @@ public:
     void setStatus(TicketStatus status);
 
     virtual double calculateFinalPrice() const = 0;
-    virtual void printTicket() const = 0;
+    virtual std::string getSummary() const = 0;
 };
 
 #endif

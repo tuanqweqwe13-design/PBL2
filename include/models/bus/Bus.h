@@ -2,7 +2,6 @@
 #define BUS_H
 
 #include <string>
-#include <iostream>
 
 enum class BusType {
     CITY,
@@ -33,7 +32,7 @@ public:
 
     BusType getType() const;
 
-    virtual void displayBusInfo() const = 0;
+    virtual std::string getSummary() const = 0;
 };
 
 #endif
