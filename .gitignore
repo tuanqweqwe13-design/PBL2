@@ -11,9 +11,10 @@ build/
 .qmake.stash
 *.pro.user*
 
-# OS junk
+# IDE & OS junk
+.vscode/
 desktop.ini
 Thumbs.db
 
-# Duplicate backup folder
-PBL2_NEW (1) (2)/
+# Local backup folder
+backup_with_console/
