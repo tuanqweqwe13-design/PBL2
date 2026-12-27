@@ -13,7 +13,6 @@ qt_standard_project_setup()
 set(CORE_SOURCES
     ../../src/models/person/Person.cpp
     ../../src/models/person/Passenger.cpp
-    ../../src/models/person/Staff.cpp
     ../../src/models/person/Account.cpp
     ../../src/models/bus/Bus.cpp
     ../../src/models/bus/CityBus.cpp
@@ -35,6 +34,10 @@ set(GUI_SOURCES
     main.cpp
     MainWindow.cpp
     MainWindow.h
+    MainWindow_Booking.cpp
+    MainWindow_Admin.cpp
+    UiWidgets.h
+    UiWidgets.cpp
     resources.qrc
 )
 

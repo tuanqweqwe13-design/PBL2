@@ -31,12 +31,27 @@
 class AnalyticsDonutChartWidget;
 class AnalyticsBarChartWidget;
 
+struct AppDataPaths {
+    std::string routeFile;
+    std::string busFile;
+    std::string tripFile;
+    std::string ticketFile;
+    std::string accountFile;
+};
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    MainWindow(QWidget *parent = nullptr);
+    explicit MainWindow(const AppDataPaths& paths, QWidget *parent = nullptr);
     ~MainWindow();
+
+    RouteManager& getRouteManager() { return routeMgr; }
+    BusManager& getBusManager() { return busMgr; }
+    TripManager& getTripManager() { return tripMgr; }
+    TicketManager& getTicketManager() { return ticketMgr; }
+    AccountManager& getAccountManager() { return accMgr; }
+    void setupUI();
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -50,9 +65,7 @@ private slots:
     void onCancelTicket();
     void onScanCityTicket();
     void onAddRoute();
-    void onRemoveRoute();
     void onAddBus();
-    void onRemoveBus();
     void onRefreshStats();
     void onLogout();
     void onOpenRegisterDialog();
@@ -65,7 +78,6 @@ private slots:
     void onEditBusDirect(const QString& busPlate);
     void onDeleteBusDirect(const QString& busPlate);
     void onAddAccount();
-    void onRemoveAccount();
     void onEditAccountDirect(const QString& username);
     void onDeleteAccountDirect(const QString& username);
     void onFilterAdminTable(const QString& query);
@@ -84,7 +96,6 @@ private:
     std::string tripFile;
     std::string ticketFile;
     std::string accountFile;
-    std::string accountAltFile;
 
     QVector<int> selectedSeats;
     QVector<QPushButton*> seatButtons;
@@ -163,6 +174,7 @@ private:
     QLineEdit *txtCancelId;
     QPushButton *btnCancelTicket;
     QLabel *lblCancelStatus;
+    QFrame *boxScanCard;
     QLineEdit *txtScanTicketId;
     QComboBox *cbScanRouteId;
     QPushButton *btnScanTicket;
@@ -206,8 +218,6 @@ private:
 
     void applyCityRouteFilters();
     void updateLookupActionButtons();
-    void detectDataFiles();
-    void loadData();
     void saveData();
 
     std::string resolveCurrentUserPhone() const;
@@ -217,7 +227,6 @@ private:
     void showRegisterDialog();
     void updateUIPermissions();
 
-    void setupUI();
     QWidget* createLoginPage();
     QWidget* createMainAppPage();
     QWidget* createCityHeroWidget();
