@@ -7,6 +7,7 @@
 #include "TicketManager.h"
 #include "AccountManager.h"
 
+/// Cầu nối I/O duy nhất đọc/ghi toàn bộ 5 bảng dữ liệu trong thư mục data/
 class FileManager {
 public:
     static void loadRoutes(RouteManager& routeMgr, const std::string& filename);

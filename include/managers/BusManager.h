@@ -15,11 +15,9 @@ public:
     void addBus(Bus* bus);
     bool removeBus(const std::string& busPlate);
     Bus* findBus(const std::string& busPlate) const;
-    void displayAllBuses() const;
-    void displayBusesByType(BusType type) const;
-    void displayAllDrivers() const;
 
     LinkedList<Bus*>& getBusList();
+    const LinkedList<Bus*>& getBusList() const;
 };
 
 #endif

@@ -46,21 +46,21 @@ public:
     ~TicketManager();
 
     void addTicket(Ticket* ticket);
+    /// Hủy vé (tự chặn vé đã quét/hết hạn/chuyến đã qua) và mở khóa ghế trên Trip
     bool cancelTicket(const std::string& ticketId, TripManager* tripMgr = nullptr);
     Ticket* findTicket(const std::string& ticketId) const;
+    /// Kiểm soát 6 bước khi quét vé xe bus nội đô lên xe
     ScanTicketResult scanCityTicket(const std::string& ticketId, const std::string& routeId,
                                     RouteManager* routeMgr = nullptr, const std::string& checkDate = "");
+    /// Sinh mã vé tự động không trùng (VD: TC_501, TI_701)
     std::string getNextTicketId(const std::string& prefix, int startBase) const;
-    void displayAllTickets() const;
-    void displayTicketsByPhone(const std::string& phone) const;
     double calculateTotalRevenue() const;
     std::vector<CustomerStat> getTopCustomerStats() const;
     std::vector<RouteStat> getTopRouteStats(RouteManager& routeMgr, TripManager& tripMgr) const;
     std::vector<BusStat> getTopBusStats(BusManager& busMgr, TripManager& tripMgr) const;
-    void displayTopPassengers(int limit = 10) const;
-    void displayTopSpendingPassenger() const;
 
     LinkedList<Ticket*>& getTicketList();
+    const LinkedList<Ticket*>& getTicketList() const;
 };
 
 #endif

@@ -5,7 +5,6 @@
 #include "models/ticket/IntercityBusTicket.h"
 #include <fstream>
 #include <sstream>
-#include <iostream>
 #include <vector>
 
 static std::vector<std::string> splitStops(const std::string& raw) {
@@ -79,7 +78,7 @@ void FileManager::saveRoutes(const RouteManager& routeMgr, const std::string& fi
     std::ofstream file(filename);
     if (!file.is_open()) return;
 
-    const LinkedList<Route>& list = const_cast<RouteManager&>(routeMgr).getRouteList();
+    const LinkedList<Route>& list = routeMgr.getRouteList();
     for (int i = 0; i < list.size(); i++) {
         file << list[i].getRouteId() << "|"
              << list[i].getRouteName() << "|"
@@ -146,7 +145,7 @@ void FileManager::saveBuses(const BusManager& busMgr, const std::string& filenam
     std::ofstream file(filename);
     if (!file.is_open()) return;
 
-    const LinkedList<Bus*>& list = const_cast<BusManager&>(busMgr).getBusList();
+    const LinkedList<Bus*>& list = busMgr.getBusList();
     for (int i = 0; i < list.size(); i++) {
         Bus* b = list[i];
         if (b->getType() == BusType::CITY) {
@@ -210,7 +209,7 @@ void FileManager::saveTrips(const TripManager& tripMgr, const std::string& filen
     std::ofstream file(filename);
     if (!file.is_open()) return;
 
-    const LinkedList<Trip>& list = const_cast<TripManager&>(tripMgr).getTripList();
+    const LinkedList<Trip>& list = tripMgr.getTripList();
     for (int i = 0; i < list.size(); i++) {
         const Trip& t = list[i];
         file << t.getTripId() << "|"
@@ -311,7 +310,7 @@ void FileManager::saveTickets(const TicketManager& ticketMgr, const std::string&
     std::ofstream file(filename);
     if (!file.is_open()) return;
 
-    const LinkedList<Ticket*>& list = const_cast<TicketManager&>(ticketMgr).getTicketList();
+    const LinkedList<Ticket*>& list = ticketMgr.getTicketList();
     for (int i = 0; i < list.size(); i++) {
         Ticket* t = list[i];
         CityBusTicket* ct = dynamic_cast<CityBusTicket*>(t);
@@ -406,7 +405,7 @@ void FileManager::saveAccounts(const AccountManager& accMgr, const std::string& 
     std::ofstream file(filename);
     if (!file.is_open()) return;
 
-    const LinkedList<Account>& list = const_cast<AccountManager&>(accMgr).getAccountList();
+    const LinkedList<Account>& list = accMgr.getAccountList();
     for (int i = 0; i < list.size(); i++) {
         file << list[i].getUsername() << "|"
              << list[i].getPassword() << "|"

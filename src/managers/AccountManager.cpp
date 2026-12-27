@@ -1,6 +1,4 @@
 #include "managers/AccountManager.h"
-#include <iostream>
-#include <iomanip>
 
 AccountManager::AccountManager() {}
 
@@ -63,35 +61,10 @@ bool AccountManager::removeAccount(const std::string& username) {
     return false;
 }
 
-void AccountManager::displayAllAccounts() const {
-    std::cout << "\n=========================================== DANH SÁCH TÀI KHOẢN ===========================================\n";
-    std::cout << std::left << std::setw(15) << "Tên đăng nhập"
-              << std::setw(24) << "Họ và tên"
-              << std::setw(11) << "Giới tính"
-              << std::setw(13) << "Ngày sinh"
-              << std::setw(14) << "SĐT"
-              << std::setw(16) << "Chức danh" << "\n";
-    std::cout << "-----------------------------------------------------------------------------------------------------------\n";
-
-    for (int i = 0; i < accountList.size(); i++) {
-        std::string roleStr = "Khách hàng";
-        if (accountList[i].getRole() == UserRole::ADMIN) roleStr = "Quản trị viên";
-        else if (accountList[i].getRole() == UserRole::STAFF) roleStr = "Nhân viên";
-
-        std::string g = accountList[i].getGender().empty() ? "-" : accountList[i].getGender();
-        std::string dob = accountList[i].getBirthDate().empty() ? "-" : accountList[i].getBirthDate();
-        std::string ph = accountList[i].getPhone().empty() ? "-" : accountList[i].getPhone();
-
-        std::cout << std::left << std::setw(15) << accountList[i].getUsername()
-                  << std::setw(24) << accountList[i].getFullName()
-                  << std::setw(11) << g
-                  << std::setw(13) << dob
-                  << std::setw(14) << ph
-                  << std::setw(16) << roleStr << "\n";
-    }
-    std::cout << "===========================================================================================================\n";
+LinkedList<Account>& AccountManager::getAccountList() {
+    return accountList;
 }
 
-LinkedList<Account>& AccountManager::getAccountList() {
+const LinkedList<Account>& AccountManager::getAccountList() const {
     return accountList;
 }

@@ -21,9 +21,9 @@ public:
                          const std::string& gender = "", const std::string& birthDate = "",
                          const std::string& phone = "");
     bool removeAccount(const std::string& username);
-    void displayAllAccounts() const;
 
     LinkedList<Account>& getAccountList();
+    const LinkedList<Account>& getAccountList() const;
 };
 
 #endif

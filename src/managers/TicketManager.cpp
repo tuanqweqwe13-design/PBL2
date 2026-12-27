@@ -7,8 +7,6 @@
 #include "models/ticket/IntercityBusTicket.h"
 #include <algorithm>
 #include <ctime>
-#include <iostream>
-#include <iomanip>
 #include <vector>
 
 namespace {
@@ -166,31 +164,6 @@ ScanTicketResult TicketManager::scanCityTicket(const std::string& ticketId, cons
     }
 }
 
-void TicketManager::displayAllTickets() const {
-    std::cout << "\n======================== DANH SÁCH TẤT CẢ VÉ XE ========================\n";
-    if (ticketList.isEmpty()) {
-        std::cout << "Chưa có vé nào được bán!\n";
-        return;
-    }
-    for (int i = 0; i < ticketList.size(); i++) {
-        ticketList[i]->printTicket();
-    }
-}
-
-void TicketManager::displayTicketsByPhone(const std::string& phone) const {
-    std::cout << "\n>>> DANH SÁCH VÉ CỦA KHÁCH HÀNG SỐ ĐT: " << phone << " <<<\n";
-    bool found = false;
-    for (int i = 0; i < ticketList.size(); i++) {
-        if (ticketList[i]->getPassengerPhone() == phone) {
-            ticketList[i]->printTicket();
-            found = true;
-        }
-    }
-    if (!found) {
-        std::cout << "Không tìm thấy vé nào liên quan đến số điện thoại này!\n";
-    }
-}
-
 double TicketManager::calculateTotalRevenue() const {
     double total = 0.0;
     for (int i = 0; i < ticketList.size(); i++) {
@@ -340,47 +313,10 @@ std::vector<BusStat> TicketManager::getTopBusStats(BusManager& busMgr, TripManag
     return busStats;
 }
 
-void TicketManager::displayTopSpendingPassenger() const {
-    std::vector<CustomerStat> stats = getTopCustomerStats();
-    if (stats.empty()) {
-        std::cout << "\nChưa có dữ liệu hành khách đặt vé hợp lệ!\n";
-        return;
-    }
-
-    const CustomerStat& top = stats[0];
-    std::cout << "\n================ KHÁCH HÀNG CHI TIÊU NHIỀU TIỀN NHẤT ================\n";
-    std::cout << " Họ và tên        : " << top.name << "\n";
-    std::cout << " Số điện thoại    : " << top.phone << "\n";
-    std::cout << " Số lượng vé mua  : " << top.ticketCount << " vé\n";
-    std::cout << " Tổng tiền đã chi : " << (long long)top.totalSpent << " VNĐ\n";
-    std::cout << "=====================================================================\n";
-}
-
-void TicketManager::displayTopPassengers(int limit) const {
-    std::vector<CustomerStat> stats = getTopCustomerStats();
-    if (stats.empty()) {
-        std::cout << "\nChưa có dữ liệu hành khách đặt vé hợp lệ!\n";
-        return;
-    }
-
-    int n = (static_cast<int>(stats.size()) < limit) ? static_cast<int>(stats.size()) : limit;
-    std::cout << "\n================= TOP " << n << " KHÁCH HÀNG CHI TIÊU NHIỀU TIỀN NHẤT =================\n";
-    std::cout << std::left << std::setw(6)  << "Hạng"
-              << std::setw(26) << "Họ và tên"
-              << std::setw(16) << "Số điện thoại"
-              << std::setw(12) << "Số vé"
-              << "Tổng chi tiêu (VNĐ)\n";
-    std::cout << "--------------------------------------------------------------------------------\n";
-    for (int i = 0; i < n; i++) {
-        std::cout << std::left << std::setw(6)  << (i + 1)
-                  << std::setw(26) << stats[i].name
-                  << std::setw(16) << stats[i].phone
-                  << std::setw(12) << stats[i].ticketCount
-                  << (long long)stats[i].totalSpent << " VNĐ\n";
-    }
-    std::cout << "================================================================================\n";
-}
-
 LinkedList<Ticket*>& TicketManager::getTicketList() {
+    return ticketList;
+}
+
+const LinkedList<Ticket*>& TicketManager::getTicketList() const {
     return ticketList;
 }
